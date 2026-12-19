@@ -1,0 +1,17 @@
+{
+  "id": "python",
+  "name": "Python",
+  "version": "3.13.18-3",
+  "group": "Runtimes",
+  "kind": "runtime",
+  "description": "Python 3.13 for scripts and programs written in Python: python3 and python in the Terminal, pip for packages (python3 -m pip install --user NAME). Official CPython for Linux (glibc), running on Colibri's Linux layer.",
+  "size": 49587978,
+  "sha256": "e385d1ddf673aa77e63aadbb3c90db5df922444ad13424a0075c8cbed2f3bf7f",
+  "signed": true,
+  "needs": [
+    "linux"
+  ],
+  "file": "PYTHON.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/raw/package/python/PYTHON.COLIBRI",
+  "colibri": "0.8.0.0"
+}
