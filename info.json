@@ -1,0 +1,15 @@
+{
+  "id": "testvirus",
+  "name": "Test Virus",
+  "version": "1.2",
+  "group": "Tests",
+  "kind": "app",
+  "description": "A HARMLESS test specimen (EICAR-style) to try out a defender -- signatures, spreading, mass writing, break-in and persistence attempts. For your own system only; dangerous calls are only logged.",
+  "size": 129683,
+  "sha256": "934ec2a66cf0e9b3af219b7b6564a5fac42266cfd8c47f2dad9b8e43bc923cb9",
+  "signed": true,
+  "needs": [],
+  "file": "TESTVIRUS.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/raw/package/testvirus/TESTVIRUS.COLIBRI",
+  "colibri": "0.8.0.0"
+}
