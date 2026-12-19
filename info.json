@@ -1,0 +1,17 @@
+{
+  "id": "java",
+  "name": "Java",
+  "version": "21.0.13-2",
+  "group": "Runtimes",
+  "kind": "runtime",
+  "description": "Java 21 for programs written in Java. Official Temurin build for Linux (glibc), running on Colibri's Linux layer.",
+  "size": 166749222,
+  "sha256": "3bdf64021034817efca246035560119ba13814e92d21dbdb97c8faf370d82085",
+  "signed": true,
+  "needs": [
+    "linux"
+  ],
+  "file": "JAVA.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/releases/download/v0.8.0.0/JAVA.COLIBRI",
+  "colibri": "0.8.0.0"
+}
