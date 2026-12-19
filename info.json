@@ -1,0 +1,15 @@
+{
+  "id": "crashtest",
+  "name": "Crash Test",
+  "version": "1.2",
+  "group": "Tests",
+  "kind": "app",
+  "description": "Crashes Colibri on purpose -- to check the crash screen (kernel panic via sudo) and program isolation. For your own system only.",
+  "size": 128947,
+  "sha256": "cdb50fdfc7a7b800845c479fa2c179173929fe3faa0e93419ec833c76b7e347c",
+  "signed": true,
+  "needs": [],
+  "file": "CRASHTEST.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/raw/package/crashtest/CRASHTEST.COLIBRI",
+  "colibri": "0.8.0.0"
+}
