@@ -1,0 +1,17 @@
+{
+  "id": "x11",
+  "name": "X11",
+  "version": "24.1.6-1",
+  "group": "Runtimes",
+  "kind": "runtime",
+  "description": "For programs that only speak X11 (older games, Java Swing, many tools): Xwayland, the real X server of the X.Org project, runs on Colibri's Wayland and starts by itself when an X11 program opens a window. Its windows are Colibri windows. 2D only for now (no 3D drivers yet).",
+  "size": 25975934,
+  "sha256": "13d00e39e02a6169f03c7ae62b73f29c3787e9891a2663bfd265349b45357dcc",
+  "signed": true,
+  "needs": [
+    "linux"
+  ],
+  "file": "X11.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/raw/package/x11/X11.COLIBRI",
+  "colibri": "0.8.0.0"
+}
