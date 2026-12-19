@@ -1,0 +1,15 @@
+{
+  "id": "linux",
+  "name": "Linux Base",
+  "version": "2.1",
+  "group": "Runtimes",
+  "kind": "runtime",
+  "description": "What Linux programs need to start: glibc 2.41 from Debian, the C library almost every Linux program is built for (Java, Python, graphics drivers ...), and what they need for windows: Wayland's library and the keyboard descriptions (xkb).",
+  "size": 7760130,
+  "sha256": "6af760cf7295e903a1f5acdc5be4ebdbb4e57fdbaeff885ed8d59e330a7c860c",
+  "signed": true,
+  "needs": [],
+  "file": "LINUX.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/raw/package/linux/LINUX.COLIBRI",
+  "colibri": "0.8.0.0"
+}
