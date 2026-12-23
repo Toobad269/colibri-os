@@ -1,0 +1,15 @@
+{
+  "id": "countbird",
+  "name": "CountBird",
+  "version": "2.6",
+  "group": "Bird Office",
+  "kind": "app",
+  "description": "Spreadsheets made simple: formulas with SUM, AVERAGE, IF and more, formats, sorting, undo and redo - saves as .count or .csv.",
+  "size": 396924,
+  "sha256": "92ccfa3ef2dedcb0ea11ac71bcaeb09ce602547bb2c69e3a8604ede96ae65120",
+  "signed": true,
+  "needs": [],
+  "file": "COUNTBIRD.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/raw/package/countbird/COUNTBIRD.COLIBRI",
+  "colibri": "0.9.9.7"
+}
