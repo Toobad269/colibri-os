@@ -1,0 +1,17 @@
+{
+  "id": "gtk",
+  "name": "GTK",
+  "version": "3.24.49-4",
+  "group": "Runtimes",
+  "kind": "runtime",
+  "description": "For Linux programs with windows made with GTK (Firefox, GIMP, many tools): GTK 3 and the libraries they draw and write text with. Fonts are Colibri's own.",
+  "size": 18606899,
+  "sha256": "7545cfa7fe833425a35c9a084af2175d2412f7055d8d8c1f81876433563ab86c",
+  "signed": true,
+  "needs": [
+    "linux>=2.6"
+  ],
+  "file": "GTK.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/raw/package/gtk/GTK.COLIBRI",
+  "colibri": "0.9.9.7"
+}
