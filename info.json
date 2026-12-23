@@ -1,0 +1,15 @@
+{
+  "id": "ssh",
+  "name": "SSH",
+  "version": "1.0",
+  "group": "Tools",
+  "kind": "app",
+  "description": "Work on other computers: save them by name, sign in with one click, several at once, and copy files in both directions.",
+  "size": 216316,
+  "sha256": "157e85bffbb0f71d7c63af54d84ee74418acdc766fcae2216c269af48bdcbd56",
+  "signed": true,
+  "needs": [],
+  "file": "SSH.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/raw/package/ssh/SSH.COLIBRI",
+  "colibri": "0.9.9.7"
+}
