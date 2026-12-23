@@ -433,3 +433,9 @@ Big files, files over SSH, the internet for Linux programs, and a more even look
 - The runtimes take Debian 13's security fixes: the package lists are fetched fresh and from trixie-security too,
   the newest version of each package wins (FFmpeg 7.1.6, OpenSSL 3.5.10, Kerberos, D-Bus, zstd: Linux Base 2.7,
   X11, GTK, Media). tools/security_check.py says which Debian 13 fixes are still missing.
+
+## 0.9.9.7
+
+- getpid and gettid are answered without the big kernel lock (Nvidia's library asks gettid over a thousand times
+  a second, also inside glass jobs the screen waits for).
+- gpu-glass warms up before it takes over and reports which clocks and system calls it sees.

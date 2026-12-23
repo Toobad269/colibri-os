@@ -14,6 +14,15 @@ Die fertigen Stick-Inhalte liegen als ZIP bei den GitHub-Releases
 Die genaue Nummer steht beim Hochfahren, in Einstellungen → General,
 im Terminal (`version`) und in der Notfall-Konsole.
 
+## 0.9.9.7 — 23.12.2026
+
+- **Weniger Kernel-Sperre:** „Welche Nummer hat mein Programm / mein Faden?“ (`getpid`, `gettid`) wird jetzt ohne
+  die große Sperre beantwortet, wie schon die Uhrzeit. Nvidias Bibliothek fragt `gettid` über tausendmal in der
+  Sekunde – auch mitten in einem Glas-Auftrag, auf den der Bildschirm wartete. Das Glas über die RTX hing deshalb
+  noch alle paar Sekunden.
+- `gpu-glass` wärmt sich vor dem Übernehmen auf (Probe-Aufträge, jede Seite einmal berührt) und meldet, welche
+  Uhren und Systemaufrufe benutzt werden.
+
 ## 0.9.9.6 — 23.12.2026
 
 - **Debians Sicherheitsfixes in den Runtimes:** Die Skripte holen Debians Paketlisten jetzt frisch (statt einmal für

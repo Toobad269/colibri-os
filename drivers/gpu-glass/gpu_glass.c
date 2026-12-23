@@ -49,6 +49,7 @@ void exit(int);
 #define RTLD_GLOBAL 0x100
 
 /* --- counting the system calls Nvidia's library makes (these win over glibc's: --export-dynamic) --- */
+static volatile long by_clock[16], by_nr[512];         /* which clock, which raw system call (said every 5 s) */
 static volatile long n_ioctl, n_poll, n_syscall, last_req, last_nr, in_call;   /* in_call: 1 ioctl, 2 poll, 3 syscall */
 static long raw6(long nr, long a, long b, long c, long d, long e, long f) {
     long r;
@@ -75,7 +76,7 @@ int poll(struct pollfd *p, unsigned long n, int ms) {
 }
 long syscall(long nr, long a, long b, long c, long d, long e, long f) {
     long r;
-    n_syscall++; in_call = 3; last_nr = nr;
+    n_syscall++; in_call = 3; last_nr = nr; by_nr[nr & 511]++;
     r = raw6(nr, a, b, c, d, e, f);
     in_call = 0;
     return answer(r);
@@ -83,7 +84,7 @@ long syscall(long nr, long a, long b, long c, long d, long e, long f) {
 /* the quiet ones a driver library makes all the time (time, yield, who am I): counted too */
 static volatile long n_clock, n_yield, n_misc;
 struct timespec;
-int clock_gettime(int clk, struct timespec *t) { n_clock++; return (int)answer(raw6(228, clk, (long)t, 0, 0, 0, 0)); }
+int clock_gettime(int clk, struct timespec *t) { n_clock++; by_clock[clk & 15]++; return (int)answer(raw6(228, clk, (long)t, 0, 0, 0, 0)); }
 int sched_yield(void) { n_yield++; return (int)answer(raw6(24, 0, 0, 0, 0, 0, 0)); }
 int getpid(void) { n_misc++; return (int)raw6(39, 0, 0, 0, 0, 0, 0); }
 int gettid(void) { n_misc++; return (int)raw6(186, 0, 0, 0, 0, 0, 0); }
@@ -529,6 +530,39 @@ static long gpu_glass_call(CGpuGlass *q) { return raw6(SYS_GPU, C_GPU_GLASS, (lo
 static inline u64 rdtsc(void) { u32 lo, hi; __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi)); return (u64)hi << 32 | lo; }
 int nanosleep(const struct timespec *, struct timespec *);
 
+/* Every page of every readable mapping, touched once (reading /proc/self/maps): no page fault later, while the
+   screen waits. Device and special mappings are left alone. */
+static long prefault(void) {
+    static char buf[256 * 1024];
+    long touched = 0;
+    FILE *f = fopen("/proc/self/maps", "r");
+    size_t n;
+    if (!f) return 0;
+    n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    for (char *line = buf; *line; ) {
+        char *end = line;
+        unsigned long a = 0, b = 0;
+        while (*end && *end != '\n') end++;
+        char *p = line;
+        while ((*p >= '0' && *p <= '9') || (*p >= 'a' && *p <= 'f')) { a = a * 16 + (unsigned long)(*p <= '9' ? *p - '0' : *p - 'a' + 10); p++; }
+        if (*p == '-') p++;
+        while ((*p >= '0' && *p <= '9') || (*p >= 'a' && *p <= 'f')) { b = b * 16 + (unsigned long)(*p <= '9' ? *p - '0' : *p - 'a' + 10); p++; }
+        int readable = p[1] == 'r', special = 0, file = 0;
+        for (char *q = p; q < end; q++) {
+            if (*q == '[' || (q[0] == '/' && q[1] == 'd' && q[2] == 'e' && q[3] == 'v')) special = 1;
+            else if (*q == '/') file = 1;
+        }
+        /* files (the libraries) whole; memory without a file only when small -- a big reservation would be filled
+           with pages nobody uses */
+        if (readable && !special && b > a && (file ? b - a < (1ul << 32) : b - a <= (64ul << 20)))
+            for (unsigned long x = a; x < b; x += 4096) { (void)*(volatile unsigned char *)x; touched++; }
+        line = *end ? end + 1 : end;
+    }
+    return touched;
+}
+
 static int serve(const char *dir) {
     CGpuGlass q;
     VkDeviceMemory m0;
@@ -541,6 +575,16 @@ static int serve(const char *dir) {
     VkBuffer b0 = make_buffer(pd, q.bytes, 2 | 4 | 8, 0, &m0, &map);    /* screen + mailbox: the processor's memory, cached */
     if (glass_ready(dir, b0)) return 1;
     memset(map, 0, q.bytes);                                            /* (every page there, before the kernel looks) */
+    /* Warm up before taking over: a page touched the first time (driver code still on the drive, a new piece of the
+       card's command memory) is a page fault, and that needs the kernel lock -- which the screen's core holds while it
+       waits for this very helper. So: some jobs now, then every page this program can read is touched once. */
+    {
+        Job warm;
+        job_make(&warm, 0, 0, PW, PH, 0, 0x6CFAFBFFu, PW >= 2560 ? 72 : 36, PW >= 2560 ? 2 : 1);
+        for (int i = 0; i < 40; i++) if (glass_run(warm)) { printf("gpu-glass: the card failed while warming up\n"); return 1; }
+        long pages = prefault();
+        printf("gpu-glass: warmed up (%ld pages touched)\n", pages);
+    }
     q.buffer = (unsigned long long)map;
     if ((r = gpu_glass_call(&q)) < 0) { printf("gpu-glass: the kernel did not take the memory (%ld)\n", -r); return 1; }
     printf("gpu-glass: the screen's glass is drawn on the card now (%u x %u)\n", q.width, q.height);
@@ -576,6 +620,11 @@ static int serve(const char *dir) {
             printf("  system calls in those jobs: %ld ioctl, %ld poll, %ld syscall, %ld clock, %ld yield, %ld other\n",
                    calls[0], calls[1], calls[2], calls[3], calls[4], calls[5]);
             for (int i = 0; i < 6; i++) calls[i] = 0;
+            printf("  clocks:");
+            for (int i = 0; i < 16; i++) if (by_clock[i]) { printf(" id %d x%ld", i, by_clock[i]); by_clock[i] = 0; }
+            printf("; raw calls:");
+            for (int i = 0; i < 512; i++) if (by_nr[i]) { printf(" nr %d x%ld", i, by_nr[i]); by_nr[i] = 0; }
+            printf("\n");
             jobs = late = 0; job_max = gap_max = seen_max = 0;
             report_at = rdtsc();
             loop_at = rdtsc();

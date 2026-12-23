@@ -2526,6 +2526,10 @@ static Frame *syscall_work(Frame *f) {
         f->rax = 0;                                     /* (no lock: clock_fast) */
         return f;
     }
+    /* "who am I" only reads this core's own note: no lock either (Nvidia's library asks gettid a thousand times
+       a second, also in the middle of work the screen waits for) */
+    if (nr == SYS_GETPID && current && !current->confined) { f->rax = (u64)current->pid; return f; }
+    if (nr == 186 && cur && current && current->linux) { f->rax = (u64)cur->tid; return f; }   /* gettid */
     if (smp_lock_on) {
         bkl_take();                                     /* only one core works in the kernel at a time */
         if (thread_gone()) return schedule(f);          /* its program was ended meanwhile */
