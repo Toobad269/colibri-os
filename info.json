@@ -1,0 +1,17 @@
+{
+  "id": "java-8",
+  "name": "Java 8",
+  "version": "8.0.514-1",
+  "group": "Runtimes",
+  "kind": "runtime",
+  "description": "Java 8 (LTS) for programs written in Java, e.g. Minecraft up to 1.16 and old mods. Official Temurin build for Linux (glibc), running on Colibri's Linux layer.",
+  "size": 109929046,
+  "sha256": "2bfe91bb804d3ce04c1470c01810c34c62057afc8a8b9d6beaa3c61994789680",
+  "signed": true,
+  "needs": [
+    "linux"
+  ],
+  "file": "JAVA-8.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/releases/download/v0.9.9.7/JAVA-8.COLIBRI",
+  "colibri": "0.9.9.7"
+}
