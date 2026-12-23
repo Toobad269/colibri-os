@@ -1,0 +1,17 @@
+{
+  "id": "java-25",
+  "name": "Java 25",
+  "version": "25.0.5-2",
+  "group": "Runtimes",
+  "kind": "runtime",
+  "description": "Java 25 (LTS) for programs written in Java, e.g. Minecraft 26.x. Official Temurin build for Linux (glibc), running on Colibri's Linux layer.",
+  "size": 201194460,
+  "sha256": "2a10a3accbc8f72c6037fb5a198cc263507866989502b02913d0b5323399bb15",
+  "signed": true,
+  "needs": [
+    "linux"
+  ],
+  "file": "JAVA-25.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/releases/download/v0.9.9.7/JAVA-25.COLIBRI",
+  "colibri": "0.9.9.7"
+}
