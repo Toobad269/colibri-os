@@ -1,0 +1,17 @@
+{
+  "id": "java-17",
+  "name": "Java 17",
+  "version": "17.0.21-2",
+  "group": "Runtimes",
+  "kind": "runtime",
+  "description": "Java 17 (LTS) for programs written in Java, e.g. Minecraft 1.17 to 1.20.4. Official Temurin build for Linux (glibc), running on Colibri's Linux layer.",
+  "size": 143010592,
+  "sha256": "72923d1f613066523bfb8952d36dccfe99af937715ffbf0a592c5e8243b0ae62",
+  "signed": true,
+  "needs": [
+    "linux"
+  ],
+  "file": "JAVA-17.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/releases/download/v0.9.9.7/JAVA-17.COLIBRI",
+  "colibri": "0.9.9.7"
+}
