@@ -1,0 +1,614 @@
+# Settings -- German. The format: sdk/langtab.h. Simple German, du-form, short (like macOS in German).
+
+# The sections
+General
+= Allgemein
+Users
+= Benutzer
+Network
+= Netzwerk
+Remote Login
+= Fernzugriff
+Devices
+= Geräte
+Appearance
+= Darstellung
+Battery & Power
+= Batterie & Energie
+Language & Region
+= Sprache & Region
+Keyboard
+= Tastatur
+Fonts
+= Schriften
+Apps
+= Apps
+Default Apps
+= Standard-Apps
+
+# General
+THIS PC
+= DIESER PC
+System
+= System
+Processor
+= Prozessor
+Screen
+= Bildschirm
+Running for
+= Läuft seit
+MEMORY
+= ARBEITSSPEICHER
+Working memory
+= Arbeitsspeicher
+STORAGE
+= SPEICHERPLATZ
+USB stick
+= USB-Stick
+Disk
+= Festplatte
+%s free of %s
+= %s frei von %s
+Your files and settings are saved on the USB stick.
+= Deine Dateien und Einstellungen liegen auf dem USB-Stick.
+Your files and settings are saved on this PC.
+= Deine Dateien und Einstellungen liegen auf diesem PC.
+Update Colibri...
+= Colibri aktualisieren …
+Reset This PC...
+= PC zurücksetzen …
+Your password
+= Dein Passwort
+Type your password first.
+= Gib zuerst dein Passwort ein.
+
+# Users
+PEOPLE ON THIS PC
+= PERSONEN AUF DIESEM PC
+RIGHTS
+= RECHTE
+Add User
+= Benutzer hinzufügen
+Add User...
+= Benutzer hinzufügen …
+Delete User
+= Benutzer löschen
+Delete User...
+= Benutzer löschen …
+Change Password...
+= Passwort ändern …
+May sign in
+= Darf sich anmelden
+May use sudo (administrator)
+= Darf sudo nutzen (Administrator)
+New password
+= Neues Passwort
+Password again
+= Passwort wiederholen
+Password (or empty: none)
+= Passwort (oder leer: keins)
+Unlock
+= Entsperren
+New User
+= Neuer Benutzer
+Change Password
+= Passwort ändern
+Create User
+= Benutzer erstellen
+ACCOUNT
+= ACCOUNT
+PERMISSIONS
+= RECHTE
+ADMINISTRATOR
+= ADMINISTRATOR
+NEW PASSWORD
+= NEUES PASSWORT
+Verify
+= Bestätigen
+Letters and digits
+= Buchstaben und Ziffern
+Optional
+= Optional
+The password again
+= Das Passwort noch einmal
+Of someone who may use sudo
+= Von jemandem, der sudo nutzen darf
+At least 4 characters
+= Mindestens 4 Zeichen
+Administrator
+= Administrator
+Standard
+= Standard
+, switched off
+= , ausgeschaltet
+You
+= Du
+Administrator (may use sudo)
+= Administrator (darf sudo nutzen)
+May use sudo: install apps, change the system and the other users.
+= Darf sudo nutzen: Apps installieren, das System und die anderen Benutzer ändern.
+Gets their own Desktop, Documents and Downloads. Cannot change the system.
+= Bekommt einen eigenen Schreibtisch, Dokumente und Downloads. Kann das System nicht ändern.
+Keep their files
+= Dateien behalten
+The account goes. The files in /users/%s stay.
+= Der Account wird gelöscht. Die Dateien in /users/%s bleiben.
+The account goes, and all files in /users/%s with it -- for good.
+= Der Account wird gelöscht und alle Dateien in /users/%s mit ihm – für immer.
+Type the password of an administrator first.
+= Gib zuerst das Passwort eines Administrators ein.
+The password needs at least 4 characters.
+= Das Passwort braucht mindestens 4 Zeichen.
+Type a name.
+= Gib einen Namen ein.
+Leave both empty for no password: then the account signs in without one.
+= Lass beide leer für kein Passwort: Dann meldet sich der Account ohne an.
+Delete %s?
+= %s löschen?
+A new password for %s
+= Neues Passwort für %s
+Changes need the password of someone who may use sudo.
+= Änderungen brauchen das Passwort von jemandem, der sudo nutzen darf.
+The password is changed.
+= Das Passwort ist geändert.
+Signed in now
+= Gerade angemeldet
+Has a password
+= Hat ein Passwort
+No password
+= Kein Passwort
+There is only you, without an account yet. Set a password (General, or sudo passwd in the Terminal) -- then you can add more people here.
+= Es gibt nur dich, noch ohne Account. Lege ein Passwort fest (Allgemein, oder sudo passwd im Terminal) – dann kannst du hier weitere Personen hinzufügen.
+
+# Network
+WI-FI
+= WLAN
+Wi-Fi
+= WLAN
+No Wi-Fi card in this PC
+= Keine WLAN-Karte in diesem PC
+The card did not start
+= Die Karte ist nicht gestartet
+%s  ·  signal %d %%
+= %s  ·  Signal %d %%
+Joining ...
+= Verbinde …
+Looking for networks ...
+= Suche Netzwerke …
+Not connected
+= Nicht verbunden
+Joins by itself
+= Verbindet sich selbst mit
+Nothing saved yet
+= Noch nichts gespeichert
+Forget
+= Vergessen
+NETWORKS NEARBY
+= NETZWERKE IN DER NÄHE
+Search Again
+= Neu suchen
+No networks found
+= Keine Netzwerke gefunden
+(hidden network)
+= (verstecktes Netzwerk)
+Connected
+= Verbunden
+Cannot be joined
+= Nicht möglich
+Join
+= Verbinden
+Password for "%s"
+= Passwort für „%s“
+CONNECTION
+= VERBINDUNG
+No network card
+= Keine Netzwerkkarte
+Getting an address ...
+= Hole eine Adresse …
+ (Wi-Fi)
+=  (WLAN)
+ (cable)
+=  (Kabel)
+Card
+= Karte
+Address
+= Adresse
+MAC address
+= MAC-Adresse
+CONNECTION TEST
+= VERBINDUNGSTEST
+Test Connection
+= Verbindung testen
+Testing ...
+= Teste …
+Finding names (DNS)
+= Namen finden (DNS)
+waiting ...
+= wartet …
+%d ms  ·  %d %% lost
+= %d ms  ·  %d %% verloren
+found in %d ms
+= gefunden in %d ms
+Measures how fast the router and the internet answer and how many answers get lost. In the Terminal: nettest
+= Misst, wie schnell Router und Internet antworten und wie viele Antworten verloren gehen. Im Terminal: nettest
+
+# Remote Login
+REMOTE LOGIN (SSH)
+= FERNZUGRIFF (SSH)
+Other computers may sign in
+= Andere Computer dürfen sich anmelden
+Switch On...
+= Einschalten …
+Switch Off
+= Ausschalten
+On the other computer, type
+= Am anderen Computer eintippen
+Add a computer
+= Computer hinzufügen
+Show Code...
+= Code zeigen …
+Code, as the password
+= Code, als Passwort
+
+# Devices
+%d devices: %d running, %d without a driver yet
+= %d Geräte: %d laufen, %d noch ohne Treiber
+SENSORS
+= SENSOREN
+MAINBOARD
+= MAINBOARD
+Bridges and system parts (need no driver)
+= Brücken und Systemteile (brauchen keinen Treiber)
+%d parts
+= %d Teile
+
+# Appearance
+WINDOWS
+= FENSTER
+Glass look
+= Glas-Look
+Dark mode
+= Dunkelmodus
+The glass look blurs what lies behind windows, the dock and the bars. Without it everything is drawn solid, which is faster on old PCs.
+= Der Glas-Look macht unscharf, was hinter Fenstern, Dock und Leisten liegt. Ohne ihn ist alles einfarbig, das geht auf alten PCs schneller.
+The glass look is off while power saving is on (Battery & Power).
+= Der Glas-Look ist aus, solange Energie sparen an ist (Batterie & Energie).
+ACCENT COLOUR
+= AKZENTFARBE
+WALLPAPER
+= HINTERGRUNDBILD
+
+# Battery & Power
+BATTERY
+= BATTERIE
+Try Again
+= Nochmal versuchen
+Brightness
+= Helligkeit
+POWER
+= ENERGIE
+Power saving
+= Energie sparen
+Colibri cannot turn down this screen's light, so it darkens the picture instead. That saves no power.
+= Colibri kann das Licht dieses Bildschirms nicht dimmen und macht stattdessen das Bild dunkler. Das spart keinen Strom.
+For laptops on battery, like the Surface. Colibri draws fewer pictures a second (animations are a bit less smooth), switches the glass look off and lets the processor rest whenever nothing happens. Your windows and files stay as they are.
+= Für Laptops mit Akku, wie die Surface. Colibri malt weniger Bilder pro Sekunde (Animationen ruckeln etwas), schaltet den Glas-Look aus und lässt den Prozessor ruhen, wenn nichts passiert. Deine Fenster und Dateien bleiben, wie sie sind.
+
+# Language & Region
+LANGUAGE
+= SPRACHE
+Every app follows at once. In the Terminal: language
+= Alle Apps wechseln sofort mit. Im Terminal: language
+TIME ZONE
+= ZEITZONE
+The clock follows
+= Die Uhr richtet sich nach
+Not chosen yet
+= Noch nicht gewählt
+Date and time
+= Datum und Uhrzeit
+Find a city ...
+= Stadt suchen …
+No city of that name
+= Keine Stadt mit diesem Namen
+The time zone could not be changed.
+= Die Zeitzone ließ sich nicht ändern.
+Summer time follows by itself. In the Terminal: timezone
+= Die Sommerzeit stellt sich von selbst um. Im Terminal: timezone
+
+# Keyboard
+LAYOUT
+= LAYOUT
+For every keyboard, also on USB, at once. In the Terminal: keyboard
+= Gilt sofort für jede Tastatur, auch per USB. Im Terminal: keyboard
+SHORTCUTS
+= TASTENKÜRZEL
+Open the start menu
+= Startmenü öffnen
+Show the bars in full screen
+= Leisten im Vollbild zeigen
+Close the window
+= Fenster schließen
+Full screen on / off
+= Vollbild an / aus
+Select all / copy / paste
+= Alles wählen / kopieren / einfügen
+Repair Colibri
+= Colibri reparieren
+Restart the PC
+= PC neu starten
+Windows key
+= Windows-Taste
+Hold F8 for 5 seconds
+= F8 5 Sekunden halten
+
+# Fonts
+INSTALLED FONTS
+= INSTALLIERTE SCHRIFTEN
+
+# Apps
+INSTALLED
+= INSTALLIERT
+No apps found
+= Keine Apps gefunden
+Version %s
+= Version %s
+In the Terminal: apps
+= Im Terminal: apps
+
+# Default Apps
+OPEN THESE FILES WITH
+= DIESE DATEIEN ÖFFNEN MIT
+Click a name to choose for one kind of file at a time.
+= Klick auf einen Namen, um für jede Dateiart einzeln zu wählen.
+A choice here counts before the one for the whole group.
+= Eine Wahl hier zählt vor der für die ganze Gruppe.
+Always
+= Immer
+Not Now
+= Jetzt nicht
+Part of Colibri
+= Teil von Colibri
+
+# Privacy
+Privacy
+= Datenschutz
+MAY USE THE NETWORK
+= DARF INS NETZ
+Programs whose switch is off get no network at all. In the Terminal: privacy
+= Programme mit ausgeschaltetem Schalter bekommen gar kein Netz. Im Terminal: privacy
+no network
+= kein Netz
+runtime
+= Laufzeit
+No network for %s?
+= Kein Netz mehr für %s?
+Network for %s again?
+= %s wieder ins Netz lassen?
+It gets no connection at all from its next one on: no web, no names, no ping. Its other work goes on.
+= Ab der nächsten Verbindung bekommt es gar keine mehr: kein Web, keine Namen, kein Ping. Alles andere läuft weiter.
+It may connect to the internet again.
+= Es darf wieder ins Internet.
+Block
+= Sperren
+Allow
+= Erlauben
+The list could not be changed.
+= Die Liste ließ sich nicht ändern.
+
+# The order of Settings: groups, pages of their own
+NETWORK
+= NETZ
+PRIVACY & SECURITY
+= SICHERHEIT
+PERSONAL
+= PERSÖNLICH
+SYSTEM
+= SYSTEM
+APPS
+= APPS
+Security
+= Sicherheit
+About This PC
+= Über diesen PC
+Storage
+= Speicher
+Software Update
+= Software-Update
+Reset This PC
+= PC zurücksetzen
+%s free
+= %s frei
+Colibri looks for a USB stick with a newer version. Your files and settings stay as they are.
+= Colibri sucht einen USB-Stick mit einer neueren Version. Deine Dateien und Einstellungen bleiben, wie sie sind.
+Erases everything of yours on this PC: users, files and settings. Colibri starts like new.
+= Löscht alles von dir auf diesem PC: Benutzer, Dateien und Einstellungen. Colibri startet wie neu.
+Connection
+= Verbindung
+Connection Test
+= Verbindungstest
+Problem found
+= Problem gefunden
+Everything is fine
+= Alles in Ordnung
+No Wi-Fi card
+= Keine WLAN-Karte
+Colours
+= Farben
+Dark
+= Dunkel
+Light
+= Hell
+Wallpaper
+= Hintergrundbild
+Language
+= Sprache
+Time Zone
+= Zeitzone
+Layout
+= Layout
+Shortcuts
+= Tastenkürzel
+Sensors
+= Sensoren
+Graphics
+= Grafik
+Network (cable)
+= Netzwerk (Kabel)
+Keyboards and mice
+= Tastaturen und Mäuse
+Disks and sticks
+= Laufwerke und Sticks
+Sound
+= Ton
+Bluetooth
+= Bluetooth
+Cameras
+= Kameras
+Other
+= Sonstiges
+Mainboard (needs no driver)
+= Mainboard (braucht keinen Treiber)
+ABOUT
+= INFO
+Version
+= Version
+Size
+= Größe
+Folder
+= Ordner
+Computers That May Sign In
+= Computer, die sich anmelden dürfen
+Screen Recording
+= Bildschirmaufnahme
+%d without network
+= %d ohne Netz
+All may
+= Alle dürfen
+%d now
+= %d gerade
+Nobody now
+= Gerade niemand
+An app must ask before it sees the screen. While one does, a red sign shows in the top bar: a click on it shows what it sees, or ends it.
+= Eine App muss fragen, bevor sie den Bildschirm sieht. Solange sie es tut, steht oben in der Leiste ein rotes Zeichen: Ein Klick darauf zeigt, was sie sieht, oder beendet es.
+SEES THE SCREEN NOW
+= SIEHT GERADE DEN BILDSCHIRM
+Nobody
+= Niemand
+PACKAGES
+= PAKETE
+Signed by Colibri
+= Von Colibri unterschrieben
+installed with a check mark
+= wird mit Häkchen installiert
+Not signed
+= Nicht unterschrieben
+a warning first
+= erst eine Warnung
+Changed after signing
+= Nach dem Unterschreiben verändert
+refused
+= abgelehnt
+Colibri's key
+= Colibris Schlüssel
+SYSTEM AND FILES
+= SYSTEM UND DATEIEN
+Changing the system
+= Das System ändern
+needs your password (sudo)
+= braucht dein Passwort (sudo)
+Other users' files
+= Dateien anderer Benutzer
+closed to you
+= für dich gesperrt
+Passwords and keys
+= Passwörter und Schlüssel
+no program can open them
+= kein Programm kann sie öffnen
+Users and passwords
+= Benutzer und Passwörter
+Which apps may use the network or see the screen: Privacy.
+= Welche Apps ins Netz dürfen oder den Bildschirm sehen: Datenschutz.
+
+Autostart & Services
+= Autostart & Dienste
+Switch off %s?
+= %s ausschalten?
+Switch on %s again?
+= %s wieder einschalten?
+It ends now and does not start again, also not after a restart, until you switch it on.
+= Er endet jetzt und startet nicht mehr, auch nicht nach einem Neustart, bis du ihn wieder einschaltest.
+It starts again when it is due: at once, when needed, or when a program connects.
+= Er startet wieder, wenn er dran ist: sofort, bei Bedarf oder wenn sich ein Programm meldet.
+Switch On
+= Einschalten
+The service could not be changed.
+= Der Dienst konnte nicht geändert werden.
+Services are programs that run for others: the desktop, the windows of Linux programs, X11. Each app or runtime brings its own and says when it starts.
+= Dienste sind Programme, die für andere laufen: der Schreibtisch, die Fenster von Linux-Programmen, X11. Jede App und jede Runtime bringt ihre eigenen mit und sagt, wann sie starten.
+SERVICES
+= DIENSTE
+None
+= Keine
+Running
+= Läuft
+Off
+= Aus
+Failed
+= Abgestürzt
+Waiting
+= Wartet
+When needed
+= Bei Bedarf
+When a program connects
+= Wenn sich ein Programm meldet
+PROGRAMS AT START
+= PROGRAMME BEIM START
+In the Terminal: services
+= Im Terminal: services
+Small
+= Klein
+Large
+= Groß
+DOCK
+= DOCK
+
+The two passwords are not the same.
+= Die beiden Passwörter sind nicht gleich.
+
+Every user has their own Documents, Desktop and Downloads (in /users). On the lock screen everyone picks their name. An administrator may use sudo: install apps, change the system and the users.
+= Jeder Benutzer hat seine eigenen Dokumente, seinen Schreibtisch und seine Downloads (in /users). Auf dem Sperrbildschirm wählt jeder seinen Namen. Ein Administrator darf sudo benutzen: Apps installieren, das System und die Benutzer ändern.
+
+# Sound
+OUTPUT
+= AUSGABE
+Sound chip
+= Sound-Chip
+Plays on
+= Spielt über
+Starting ...
+= Startet …
+VOLUME
+= LAUTSTÄRKE
+Volume
+= Lautstärke
+Mute
+= Stumm
+Play Test Sound
+= Testton abspielen
+One volume for everything: Colibri apps and Linux programs (Firefox ...) all play at it. The volume keys of a keyboard and the speaker at the top of the screen change it too.
+= Eine Lautstärke für alles: Colibri-Apps und Linux-Programme (Firefox …) spielen alle so laut. Die Lautstärke-Tasten der Tastatur und der Lautsprecher oben am Bildschirm ändern sie auch.
+
+CURRENT PASSWORD
+= AKTUELLES PASSWORT
+The one you sign in with now
+= Mit dem du dich jetzt anmeldest
+Type a new password: without sudo it cannot be taken away.
+= Gib ein neues Passwort ein: ohne sudo kann es nicht entfernt werden.
+
+PLAY ON
+= WIEDERGABE ÜBER
+Automatic
+= Automatisch
+plays now
+= spielt gerade

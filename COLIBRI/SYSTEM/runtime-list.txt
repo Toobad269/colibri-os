@@ -1,0 +1,13 @@
+# id kind version bytes -- runtimes Colibri can download (made by build.py)
+source https://github.com/Toobad269/colibri-os/releases/latest/download
+firefox firefox 153.9.0esr-5 314979872
+gtk gtk 3.24.49-4 18606899
+java-17 java 17.0.21-2 143010592
+java-21 java 21.0.13-3 166749355
+java-25 java 25.0.5-2 201194460
+java-8 java 8.0.514-1 109929046
+linux linux 2.7 30918648
+media media 7.1.6-0+deb13u1 130725163
+python python 3.13.18-4 49587978
+sound sound 1.2.14-2 1469843
+x11 x11 24.1.6-3.2 14101046
