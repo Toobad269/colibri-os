@@ -1,0 +1,17 @@
+{
+  "id": "sound",
+  "name": "Linux Sound",
+  "version": "1.2.14-2",
+  "group": "Runtimes",
+  "kind": "runtime",
+  "description": "Sound for Linux programs: ALSA's library (libasound) and PulseAudio's (apulse), as Firefox uses it. What they play goes into Colibri's mixer, together with all other programs, at Colibri's volume.",
+  "size": 1469843,
+  "sha256": "b1566e37e2b40bb41101baa0834880ccddc1986cd225579ab572d385129165d7",
+  "signed": true,
+  "needs": [
+    "linux"
+  ],
+  "file": "SOUND.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/raw/package/sound/SOUND.COLIBRI",
+  "colibri": "0.9.9.7"
+}
