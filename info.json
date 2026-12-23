@@ -1,0 +1,17 @@
+{
+  "id": "media",
+  "name": "Media",
+  "version": "7.1.6-0+deb13u1",
+  "group": "Runtimes",
+  "kind": "runtime",
+  "description": "Sound and video formats for Linux programs: FFmpeg with AAC, H.264, H.265, AV1, VP9, MP3, Opus and more. Firefox plays YouTube with it.",
+  "size": 130725163,
+  "sha256": "128b240bc3bc176add94cc9ca38bebf254eba7c7ffd04dd25a736d7b0534dd41",
+  "signed": true,
+  "needs": [
+    "linux>=2.6"
+  ],
+  "file": "MEDIA.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/releases/download/v0.9.9.7/MEDIA.COLIBRI",
+  "colibri": "0.9.9.7"
+}
