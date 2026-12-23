@@ -1,0 +1,15 @@
+{
+  "id": "onyx",
+  "name": "Onyx",
+  "version": "1.3.2",
+  "group": "Other",
+  "kind": "app",
+  "description": "Every Minecraft version from Mojang, Fabric and mods from Modrinth in one click, sign-in with your Microsoft account (or an offline name). In the Terminal too: onyx.",
+  "size": 830172,
+  "sha256": "63beae6241752da11e1885ffc2c50b920d8f4236a3e5d464197d7b14c845baa5",
+  "signed": true,
+  "needs": [],
+  "file": "ONYX.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/raw/package/onyx/ONYX.COLIBRI",
+  "colibri": "0.9.9.7"
+}
