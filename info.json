@@ -1,0 +1,20 @@
+{
+  "id": "firefox",
+  "name": "Firefox",
+  "version": "153.9.0esr-5",
+  "group": "Runtimes",
+  "kind": "runtime",
+  "description": "The real Firefox from Mozilla, unchanged: the Linux build of Firefox ESR, running on Colibri's Linux layer. For every website, videos included.",
+  "size": 314979872,
+  "sha256": "7677a7344fb4ff714f492ceac6f94d289d4d65af1018253b2328920f57e33b86",
+  "signed": true,
+  "needs": [
+    "linux>=2.6",
+    "gtk",
+    "sound",
+    "media"
+  ],
+  "file": "FIREFOX.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/releases/download/v0.9.9.7/FIREFOX.COLIBRI",
+  "colibri": "0.9.9.7"
+}
