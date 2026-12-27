@@ -6,6 +6,12 @@ It starts from a USB stick and can install itself onto an SSD.
 
 ![The Colibri desktop](docs/bilder/schreibtisch.png)
 
+> [!WARNING]
+> **Please update to 0.9.9.8 or newer.** In 0.9.9.7 and older a program could reach the system's memory and change
+> system files without `sudo`, and a package from a stranger could pose as an app of Colibri. Until you have
+> updated, do not install or start programs from sources you do not know.
+> [Details](../../security/advisories)
+
 **This is a hobby project.** It has been tested in the QEMU emulator and on very few
 real PCs. Do not trust it with files you have no copy of. The installer writes to your
 drives; "Replace ..." erases what is named there.
