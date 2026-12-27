@@ -28,6 +28,8 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include "names.h"
+#include "own_names.h"          /* OWN_APPS, OWN_RUNTIMES: made by build.py (write_own_names) */
 
 #define W 620
 static int H = 530;            /* grows to fit the introduction (intro_height) */
@@ -54,7 +56,7 @@ static size_t content;                  /* ... and of the package in it (without
 static int signature;                   /* C_SIGNED_... (sdk/lib/sign.c) */
 static PkgHeader *head;
 static PkgFile *files;
-static char pkg_path[300], app_dir[160], problem[160];
+static char pkg_path[300], app_dir[160], problem[400];
 static uint32_t *icon;
 static char installed_version[32];
 static int installed;
@@ -69,6 +71,8 @@ static int safe_path(const char *p);
    the file "version" in its folder (c_runtime_version, also for the Terminal) */
 static void pref_key(char *key, int max) { snprintf(key, max, "%s_version", head->id); }
 static void since_key(char *key, int max) { snprintf(key, max, "%s_since", head->id); }   /* when first installed (opens.c) */
+
+static void origin_key(char *key, int max) { snprintf(key, max, "%s_origin", head->id); }   /* signed or not (names.h); runtimes too */
 
 /* What the app opens by itself (its opens.txt, before "also:"), for the person to see first */
 static char opens[120];
@@ -187,6 +191,40 @@ static int safe_path(const char *p) {           /* no "..", no absolute paths: s
     return 1;
 }
 
+/* May it have this name? (names.h) If not: says so in problem, and gives -1 */
+static int check_name(void) {
+    PackageName n = {.id = head->id, .runtime = runtime, .is_signed = signature == C_SIGNED_COLIBRI, .installed = installed,
+                     .our_apps = OWN_APPS, .our_runtimes = OWN_RUNTIMES};
+    char family[64] = "", origin[32] = "", key[64], core[80], there[80];
+    struct stat st;
+    snprintf(core, sizeof(core), "/system/core/%s", head->id);
+    n.core = stat(core, &st) == 0;
+    origin_key(key, sizeof(key));
+    if (c_pref_text(key, origin, sizeof(origin)) < 0) origin[0] = 0;
+    for (uint32_t i = 0; runtime && i < head->files; i++)       /* "family": what kind of runtime it says it is (sdk/lib/runtime.c) */
+        if (!strcasecmp(files[i].path, "family")) {
+            size_t k = 0;
+            const char *t = (const char *)pkg + files[i].offset;
+            while (k < files[i].size && k < sizeof(family) - 1 && t[k] != '\n' && t[k] != '\r') { family[k] = t[k]; k++; }
+            while (k > 0 && family[k - 1] == ' ') k--;
+            family[k] = 0;
+        }
+    n.family = family;
+    n.origin = origin;
+    switch (name_check(&n)) {
+    case NAME_FINE: return 0;
+    case NAME_BAD: snprintf(problem, sizeof(problem), "%s", c_tr("The package has a bad name.")); return -1;
+    case NAME_OURS:
+        snprintf(problem, sizeof(problem), c_tr("This package wants to be \"%s\". That name belongs to Colibri, and the package is not "
+                                                "from Colibri. It was not installed."), head->id);
+        return -1;
+    }
+    if (runtime) snprintf(there, sizeof(there), "%s", head->id); else c_app_title(head->id, there, sizeof(there));
+    snprintf(problem, sizeof(problem), c_tr("This package would replace \"%s\", but it is not signed by Colibri. It was not installed. "
+                                            "If you really want it, remove \"%s\" yourself first."), there, there);
+    return -1;
+}
+
 static char subtitle[160];                         /* what the app is (its subtitle.txt), shown under its name */
 
 static int load_package(const char *path) {
@@ -254,10 +292,10 @@ static int load_package(const char *path) {
             if (line[0]) c_tr_with(tr, tr_n, line, subtitle, sizeof(subtitle));
         }
     }
-    for (const char *s = head->id; *s; s++) if (*s >= 'A' && *s <= 'Z') head->id[0] = 0;   /* folder names: small letters */
-    if (!safe_path(head->id) || strchr(head->id, '/') || head->id[0] == '~' || !strcmp(head->id, "system")) {   /* (~ and system: kernel/process.c, prefs_owner) */ snprintf(problem, sizeof(problem), "%s", c_tr("The package has a bad name.")); return -1; }
+    if (!name_plain(head->id)) { snprintf(problem, sizeof(problem), "%s", c_tr("The package has a bad name.")); return -1; }
     snprintf(app_dir, sizeof(app_dir), runtime ? "/system/runtimes/%s" : "/apps/%s", head->id);
     installed = stat(app_dir, &st) == 0;
+    if (check_name() < 0) return -1;
     {
         char key[64];
         pref_key(key, sizeof(key));
@@ -289,11 +327,18 @@ static void work(void) {
         if (!runtime) c_pref_delete(key);
         since_key(key, sizeof(key));
         if (!runtime) c_pref_delete(key);
+        origin_key(key, sizeof(key));
+        c_pref_delete(key);
         step = S_DONE;
         return;
     }
     if (file_index == 0 && installed) c_remove_all(app_dir);         /* the old version goes first */
-    if (file_index == 0) mkdir(app_dir, 0755);
+    if (file_index == 0) {
+        char key[64];
+        origin_key(key, sizeof(key));                       /* (noted first: an install that breaks off has the right note, too) */
+        c_pref_set_text(key, signature == C_SIGNED_COLIBRI ? ORIGIN_COLIBRI : ORIGIN_UNSIGNED);
+        mkdir(app_dir, 0755);
+    }
     if (file_index < (int)head->files) {
         PkgFile *f = &files[file_index];
         char p[300];
@@ -443,17 +488,27 @@ static void draw_intro(int x, int w) {
 /* "Install it anyway?" over the page, for a package nobody signed. Its button counts only after a second,
    and never by Enter: nobody says yes to it by typing on */
 static void draw_unsigned_question(void) {
-    int cw = 420, ch = 236, x = (W - cw) / 2, y = (H - ch) / 2, iw = cw - 48, ready = c_millis() - unsigned_asked > 1000;
-    char line[200];
+    int cw = 420, iw = cw - 48, ready = c_millis() - unsigned_asked > 1000, text_h, ch, x, y;
+    char line[400], replaces[300] = "", there[80];
+    snprintf(line, sizeof(line), c_tr("\"%s\" is not signed. Colibri cannot say who made it or whether someone changed it. "
+                                      "Only install it if you trust where it came from."), head->name);
+    if (installed) {                                        /* by the name it has here, not the one the package gives itself */
+        if (runtime) snprintf(there, sizeof(there), "%s", head->id); else c_app_title(head->id, there, sizeof(there));
+        snprintf(replaces, sizeof(replaces), c_tr("It replaces \"%s\", which is installed now."), there);
+    }
+    text_h = c_text_wrap(0, 0, 0, iw, line, C_FONT_NORMAL, 0);
+    ch = 72 + text_h + (replaces[0] ? 10 + c_text_wrap(0, 0, 0, iw, replaces, C_FONT_NORMAL, 0) : 0) + 24 + 34 + 24;
+    if (ch < 236) ch = 236;
+    x = (W - cw) / 2;
+    y = (H - ch) / 2;
     c_fill(&win, 0, 0, W, H, C_RGBA(0, 0, 0, 110));
     c_round_rect(&win, x, y, cw, ch, 14, c_theme.dark ? C_RGB(44, 47, 56) : C_RGB(250, 250, 252));
     c_circle(&win, x + 24 + 16, y + 40, 16, C_COLOR_WARN);
     c_round_rect(&win, x + 24 + 14, y + 28, 4, 14, 2, C_RGB(255, 255, 255));
     c_circle(&win, x + 24 + 16, y + 48, 2, C_RGB(255, 255, 255));
     c_text(&win, x + 72, y + 28, c_tr("Install it anyway?"), C_FONT_BOLD, c_theme.text);
-    snprintf(line, sizeof(line), c_tr("\"%s\" is not signed. Colibri cannot say who made it or whether someone changed it. "
-                                      "Only install it if you trust where it came from."), head->name);
     c_text_wrap(&win, x + 24, y + 72, iw, line, C_FONT_NORMAL, c_theme.text_dim);
+    if (replaces[0]) c_text_wrap(&win, x + 24, y + 72 + text_h + 10, iw, replaces, C_FONT_NORMAL, C_COLOR_WARN);
     {
         int b1 = c_button_width("Cancel", 110), b2 = c_button_width("Install Anyway", 150), by = y + ch - 24 - 34;
         if (c_button(&win, &ui, x + cw - 24 - b2 - 12 - b1, by, b1, 34, "Cancel", 1) || ui.key == K_ESC) { unsigned_asked = 0; ui.key = 0; return; }

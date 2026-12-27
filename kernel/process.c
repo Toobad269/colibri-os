@@ -139,6 +139,9 @@ static int next_pid = 1;
 static u8 fpu_template[512] __attribute__((aligned(16)));
 static volatile int kernel_work;
 
+/* Is [a, a + n) an address a program may name? Everything below is the kernel's (its code, all of the memory 1:1) */
+static int user_ok(u64 a, u64 n) { return a >= U_PROGRAM && a + n >= a && a + n <= U_END; }
+
 /* --- Page tables for programs -------------------------------------------- */
 static u64 *pt_entry(u64 *pml4, u64 virt, int create) {
     u64 *t = pml4;
@@ -158,10 +161,13 @@ static u64 *pt_entry(u64 *pml4, u64 virt, int create) {
     return &t[(virt >> 12) & 511];
 }
 
-/* Physical address behind a program address (0 = not mapped) */
-static u64 user_phys(u64 *pml4, u64 virt) {
-    u64 *e = pt_entry(pml4, virt, 0);
+/* Physical address behind a program address; 0 = not mapped, not the program's, or (write) not its to change:
+   a file's own page that it only reads, a page it still shares with a fork (vm_poke makes those its own first).
+   A page of its own counts even where the program itself may not write: the loader fills in its code there. */
+static u64 user_phys(u64 *pml4, u64 virt, int write) {
+    u64 *e = user_ok(virt, 1) ? pt_entry(pml4, virt, 0) : 0;
     if (!e || !(*e & PTE_PRESENT)) return 0;
+    if (write ? !(*e & PTE_WRITE) && (!(*e & PTE_OWNED) || (*e & PTE_COW)) : !(*e & PTE_USER)) return 0;
     return (*e & 0x000FFFFFFFFFF000ull) | (virt & 0xFFF);
 }
 
@@ -249,10 +255,12 @@ static void free_address_space(u64 *pml4) {
     pages_free((u64)pml4, 1);
 }
 
-/* Write bytes into a program's memory (through the real addresses) */
+/* Write bytes into a program's memory (through the real addresses). These two check the address themselves:
+   it often comes from the program (or from its file), and a caller that forgot would open the whole kernel. */
 static int copy_to_user(u64 *pml4, u64 dst, const u8 *src, u64 n) {
+    if (n && !user_ok(dst, n)) return 0;
     while (n) {
-        u64 p = user_phys(pml4, dst), chunk = PAGE_SIZE - (dst & 0xFFF);
+        u64 p = user_phys(pml4, dst, 1), chunk = PAGE_SIZE - (dst & 0xFFF);
         if (!p) return 0;
         if (chunk > n) chunk = n;
         memcpy((void *)p, src, chunk);
@@ -262,8 +270,9 @@ static int copy_to_user(u64 *pml4, u64 dst, const u8 *src, u64 n) {
 }
 
 static int copy_from_user(u64 *pml4, u64 src, u8 *dst, u64 n) {
+    if (n && !user_ok(src, n)) return 0;
     while (n) {
-        u64 p = user_phys(pml4, src), chunk = PAGE_SIZE - (src & 0xFFF);
+        u64 p = user_phys(pml4, src, 0), chunk = PAGE_SIZE - (src & 0xFFF);
         if (!p) return 0;
         if (chunk > n) chunk = n;
         memcpy(dst, (void *)p, chunk);
@@ -441,10 +450,9 @@ void user_unmap_phys(int pid, u64 v, u64 pages) {
     user_unmap(q->pml4, v, pages);      /* not owned: only unmap */
 }
 
-/* where a page of the running program really is (0: not there) */
+/* where a page of the running program really is (0: not there, or not one it may write) */
 u64 current_user_phys(u64 va) {
-    u64 *e = current && current->pml4 ? pt_entry(current->pml4, va, 0) : 0;
-    return e && (*e & PTE_PRESENT) ? (*e & PTE_ADDR) | (va & 0xFFF) : 0;
+    return current && current->pml4 ? user_phys(current->pml4, va, 1) : 0;
 }
 
 u64 *process_pml4(int pid) {
@@ -1237,7 +1245,6 @@ __asm__(
     "    swapgs\n"
     "1:  iretq\n");
 
-static int user_ok(u64 a, u64 n) { return a >= U_PROGRAM && a + n >= a && a + n <= U_END; }
 /* the setup on the PC's first start (before that there is nothing to protect) */
 static int setup_first_run(void) {
     return is_core_program(current, "setup") && !prefs_get_int("system.setup_done", 0);
@@ -1516,7 +1523,7 @@ static i64 sys_getdents(int fd, u64 buf, u64 n) {
     if (!user_ok(buf, n)) return -C_EFAULT;
     if (fd < 3 || fd >= MAX_FILES || !current->files[fd].used) return -C_EBADF;
     o = &current->files[fd];
-    if (!o->node->is_dir) return -C_ENOTDIR;
+    if (!o->node || !o->node->is_dir) return -C_ENOTDIR;     /* (a pipe, a socket, a device has no node) */
     while (o->list) {
         int l = strlen(o->list->name);
         u64 size = (19 + l + 1 + 7) & ~7ull;
@@ -1586,10 +1593,10 @@ static i64 sys_lseek(u64 a, u64 b, u64 c) {
     int memfile = o && o->chr && chardev_seekable(o->chr);     /* memory as a file (memfd) */
     if (a < 3 && !memfile) return -C_EBADF;
     if (!o || (!o->node && !memfile)) return o ? -29 /* ESPIPE */ : -C_EBADF;
-    if (c == 0) o->pos = b;
-    else if (c == 1) o->pos += b;
-    else if (c == 2) o->pos = (memfile ? chardev_size(o->chr) : o->node->size) + b;
-    return o->pos;
+    if (c == 1) b += o->pos;
+    else if (c == 2) b += memfile ? chardev_size(o->chr) : o->node->size;
+    if (c > 2 || (i64)b < 0) return -C_EINVAL;              /* (before the file's start) */
+    return o->pos = b;
 }
 
 /* uname(utsname*): the system's name and version */
@@ -1664,26 +1671,49 @@ static int clock_fast(u64 nr, u64 a, u64 dst) {
     return 0;
 }
 
-static i64 clock_fill(u64 nr, u64 a, u64 dst) {
+/* The date from the PC clock (local time), in seconds since 1970 -- and the date for clock_fast and unix_now:
+   whole seconds from the PC clock, kept steady unless it is off by more than 2 s */
+static u64 unix_read(void) {
     Time t;
     u64 s;
-    int y, m, day;
+    i64 d, had;
+    clock_read(&t);                             /* local time */
+    s = (u64)time_seconds(&t);
+    d = (i64)(s * 1000000000ull) - (i64)time_ns();
+    had = wall_minus_mono_ns;
+    if (!had || d - had > 2000000000ll || had - d > 2000000000ll) wall_minus_mono_ns = d;
+    return s;
+}
+
+/* now, as the programs' clocks say it (clock_gettime, gettimeofday): files' times must agree with it,
+   make and Maven compare them. Cheap (every write asks): no PC clock read once a program asked the date;
+   before that, a date of its own, read again each minute (the time zone may be loaded meanwhile) */
+u64 unix_now(void) {
+    static i64 own;
+    static u64 own_at;
+    i64 d = wall_minus_mono_ns;
+    u64 now = time_ns();
+    if (!d) {
+        if (!own || now - own_at > 60000000000ull) {
+            Time t;
+            clock_read(&t);
+            own = time_seconds(&t) * 1000000000ll - (i64)now;
+            own_at = now;
+        }
+        d = own;
+    }
+    return (u64)((i64)now + d) / 1000000000ull;
+}
+
+static i64 clock_fill(u64 nr, u64 a, u64 dst) {
+    u64 s;
     if (nr == SYS_CLOCK_GETTIME && a == 1) {        /* CLOCK_MONOTONIC (the same as clock_fast) */
         u64 ns = time_ns();
         ((u64 *)dst)[0] = ns / 1000000000ull;
         ((u64 *)dst)[1] = ns % 1000000000ull;
         return 0;
     }
-    clock_read(&t);                             /* local time */
-    /* days since 1970 */
-    y = t.year; m = t.month; day = t.day;
-    if (m <= 2) { y--; m += 12; }
-    s = (u64)(365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + day - 719469);
-    s = s * 86400 + t.hour * 3600 + t.minute * 60 + t.second;
-    {   /* (the date for clock_fast: whole seconds from the PC clock; kept steady unless it is off by more than 2 s) */
-        i64 d = (i64)(s * 1000000000ull) - (i64)time_ns(), had = wall_minus_mono_ns;
-        if (!had || d - had > 2000000000ll || had - d > 2000000000ll) wall_minus_mono_ns = d;
-    }
+    s = unix_read();
     ((u64 *)dst)[0] = s;
     ((u64 *)dst)[1] = nr == SYS_CLOCK_GETTIME ? (ticks % 1000) * 1000000 : (ticks % 1000) * 1000;
     return 0;
@@ -1739,6 +1769,7 @@ static i64 sys_fcntl(u64 a, u64 b, u64 c) {
     if (b == 2) { o->flags = c & 1 ? o->flags | 0x80000 : o->flags & ~0x80000; return 0; }   /* F_SETFD */
     if (b == 0 || b == 1030) {                      /* F_DUPFD, F_DUPFD_CLOEXEC: a copy at the lowest free number >= c */
         int to = (int)c;
+        if (to < 0 || to >= MAX_FILES) return -C_EINVAL;
         while (to < MAX_FILES && current->files[to].used) to++;
         if (to >= MAX_FILES) return -C_EMFILE;
         current->files[to] = *o;
@@ -1921,17 +1952,23 @@ static i64 sys_event(u64 a, u64 b, int *wait) {
 static i64 sys_capture(u64 a, u64 b, u64 c) {
     char text[48] = "";
     int bar = is_core_program(current, "capture"), core = path_starts(current->path, "/system/core/");
-    CCapture *c_ = (CCapture *)c;
+    CCapture k;                                     /* a copy: another thread of the program could change it (pixels!) meanwhile */
+    i64 ret;
     if (a == C_CAP_LIST) return user_ok(c, C_CAPTURES * sizeof(CCaptureUse)) ? capture_list((CCaptureUse *)c) : -C_EFAULT;
     if (a == C_CAP_ASK) return fetch_string(b, text, sizeof(text)) ? capture_ask(current->pid, text, bar) : -C_EFAULT;
     if ((a == C_CAP_STATE || a == C_CAP_FRAME || a == C_CAP_AREA || (a == C_CAP_ANSWER && b)) && !user_ok(c, sizeof(CCapture))) return -C_EFAULT;
+    if (!(a == C_CAP_STATE || a == C_CAP_FRAME || a == C_CAP_AREA || (a == C_CAP_ANSWER && b)))
+        return capture_syscall(current->pid, (int)a, (int)b, text, 0, bar, core);
+    k = *(CCapture *)c;
     if (a == C_CAP_FRAME) {
         CCapture now;
-        i64 ret = capture_syscall(current->pid, C_CAP_STATE, (int)b, text, &now, bar, core);
+        ret = capture_syscall(current->pid, C_CAP_STATE, (int)b, text, &now, bar, core);
         if (ret < 0) return ret;
-        if (ret == C_CAPTURE_ON && !user_ok((u64)c_->pixels, (u64)now.w * now.h * 4)) return -C_EFAULT;
+        if (ret == C_CAPTURE_ON && !user_ok((u64)k.pixels, (u64)now.w * now.h * 4)) return -C_EFAULT;
     }
-    return capture_syscall(current->pid, (int)a, (int)b, text, c_, bar, core);
+    ret = capture_syscall(current->pid, (int)a, (int)b, text, &k, bar, core);
+    *(CCapture *)c = k;
+    return ret;
 }
 
 /* notify(text, length): a message box from a program */

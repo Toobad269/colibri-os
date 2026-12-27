@@ -1,0 +1,12 @@
+{
+  "name": "Maven",
+  "group": "Runtimes",
+  "version": "3.10.3-1",
+  "author": "Apache Software Foundation",
+  "description": "Apache Maven 3.10, the build tool for Java projects (pom.xml): mvn in the Terminal and in Virtual Bird. Needs a Java Development Kit, which is downloaded too.",
+  "folder": "extern.nosync/linux-dl/maven/colibri",
+  "needs": [
+    "linux",
+    "jdk"
+  ]
+}

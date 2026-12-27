@@ -19,7 +19,11 @@
      "advisories": "https://www.mozilla.org/en-US/security/advisories/"},
     {"name": "Java (Java 8, 17, 21, 25)", "version": "see runtimes/java-*/runtime.json", "where": "runtimes/java-*",
      "advisories": "https://www.oracle.com/security-alerts/ (quarterly; the builds follow them)"},
+    {"name": "Java Development Kit (Temurin)", "version": "21.0.13.1+2", "where": "runtimes/jdk-21",
+     "advisories": "https://www.oracle.com/security-alerts/ (quarterly; the builds follow them)"},
     {"name": "Python (python-build-standalone)", "version": "3.13.18", "where": "runtimes/python",
-     "advisories": "https://www.python.org/news/security/"}
+     "advisories": "https://www.python.org/news/security/"},
+    {"name": "Apache Maven", "version": "3.10.3", "where": "runtimes/maven",
+     "advisories": "https://maven.apache.org/security.html"}
   ]
 }

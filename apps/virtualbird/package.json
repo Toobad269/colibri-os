@@ -1,0 +1,6 @@
+{
+  "name": "Virtual Bird",
+  "version": "1.2",
+  "author": "Toobad Studios",
+  "description": "A code editor for every language: your project's files, tabs with coloured code, and Run, Build and Test through plugins (Python, Java, Maven, shell scripts ... and your own)."
+}

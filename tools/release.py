@@ -91,7 +91,7 @@ def main():
     # Other sessions may have half-done work in this folder: save only the
     # version files, and build from a clean copy of exactly what is saved.
     run("git", "add", "VERSION", "kernel/base.h", "CHANGELOG.md", "RELEASE-NOTES.md")
-    run("git", "commit", "-q", "-m", f"Colibri {v}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    run("git", "commit", "-q", "-m", f"Colibri {v}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
         "--", "VERSION", "kernel/base.h", "CHANGELOG.md", "RELEASE-NOTES.md")
     out = ROOT / "releases.nosync"
     out.mkdir(exist_ok=True)

@@ -15,6 +15,7 @@ Apps are plain C too, built as Linux-style ELF files.
 
 import fcntl
 import glob
+import json
 import os
 import re
 import shutil
@@ -178,6 +179,32 @@ def build_languages():
         print("  Language   %-14s %d texts" % (code, n))
 
 
+GENERATED = os.path.join(BUILD, "generated")
+
+
+def write_own_names():
+    """own_names.h: the names of Colibri's own apps and runtimes. A package without Colibri's signature cannot take
+    one of them (apps/installer/names.h). A build without the signing key makes unsigned packages itself: there the
+    lists are empty, or its own packages could not be installed."""
+    apps, runtimes = [], set()
+    if signing_ok():
+        root = os.path.join(HERE, "apps")
+        apps = [n.lower() for n in sorted(os.listdir(root))
+                if os.path.isdir(os.path.join(root, n)) and any(f.endswith(".c") for f in os.listdir(os.path.join(root, n)))]
+        root = os.path.join(HERE, "runtimes")
+        for rid in os.listdir(root):
+            info = os.path.join(root, rid, "runtime.json")
+            if os.path.exists(info):                         # its folder and its kind: "java-21" and "java"
+                head, _, end = rid.lower().rpartition("-")
+                runtimes |= {rid.lower(), json.load(open(info)).get("family") or (head if head and end.isdigit() else rid.lower())}
+    text = "/* made by build.py */\n"
+    for what, names in (("OWN_APPS", apps), ("OWN_RUNTIMES", sorted(runtimes))):
+        text += '#define %s "|%s"\n' % (what, "".join(n + "|" for n in names))
+    os.makedirs(GENERATED, exist_ok=True)
+    with open(os.path.join(GENERATED, "own_names.h"), "w") as f:
+        f.write(text)
+
+
 def compile_program(name, folder, sdk):
     """All .c files of a folder -> a program (build.nosync/<apps|viewers>/<name>/program). Ends with SystemExit when one does not build"""
     obj_folder = os.path.join(BUILD, os.path.basename(os.path.dirname(folder)), name)
@@ -186,7 +213,7 @@ def compile_program(name, folder, sdk):
     for f in sorted(os.listdir(folder)):
         if f.endswith(".c"):
             o = os.path.join(obj_folder, f[:-2] + ".o")
-            run(APP_FLAGS + ["-I" + folder, "-c", "-o", o, os.path.join(folder, f)])
+            run(APP_FLAGS + ["-I" + folder, "-I" + GENERATED, "-c", "-o", o, os.path.join(folder, f)])
             objects.append(o)
     program = os.path.join(obj_folder, "program")
     run([LLD, "-static", "-pie", "--no-dynamic-linker", "-z", "norelro", "-z", "noexecstack",
@@ -246,6 +273,7 @@ def build_apps(sdk):
     if not os.path.exists(LLD):
         print("  (ld.lld missing -- apps are not built)")
         return
+    write_own_names()
     src_root = os.path.join(HERE, "apps")
     dst_root = os.path.join(STICK, "COLIBRI", "APPS")
     for name in sorted(os.listdir(src_root)):

@@ -237,7 +237,7 @@ static int up_put(const char *path, const u8 *data, u32 size, u32 crc) {
     UpFile f = {.crc = crc, .size = size};
     format(f.path, sizeof(f.path), "%s", path);
     for (int t = 0; t < 2; t++)
-        if (write_file(path, data, size) == 0 && up_is_there(&f)) return 0;
+        if (write_file(path, data, size, 0) == 0 && up_is_there(&f)) return 0;
     return up_fail("%s could not be written", up_name(path));
 }
 

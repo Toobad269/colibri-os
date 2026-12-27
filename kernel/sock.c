@@ -420,22 +420,32 @@ static i64 sock_pair(int family, int type, u64 fds) {
     return 0;
 }
 
-/* sendmsg / recvmsg on a local connection: all pieces (iovec), and open files along (SCM_RIGHTS) */
-static i64 local_msg(Sock *s, int sending, u64 *m, u64 flags) {
-    u64 *iov = (u64 *)m[2], n = m[3], done = 0;
+/* One piece (iovec) of a message: its address and length, fetched once and checked. The list lies in the program's
+   memory, and another of its threads may change it at any moment: what was checked before is not what is there now. */
+static int iov_get(u64 list, u64 i, u64 *at, u64 *len) {
+    volatile u64 *v = (volatile u64 *)(list + i * 16);
+    *at = v[0];
+    *len = v[1];
+    return !*len || user_ok(*at, *len);
+}
+
+/* sendmsg / recvmsg on a local connection: all pieces (iovec), and open files along (SCM_RIGHTS).
+   m: a copy of the msghdr at b (one_msg writes back what changed) */
+static i64 local_msg(Sock *s, int sending, u64 *m, u64 b, u64 flags) {
+    u64 iov = m[2], n = m[3], done = 0, at_, len_;
     if (n > 1024) return -LX_EMSGSIZE;                         /* (Linux: at most UIO_MAXIOV = 1024 pieces) */
-    if (n && !user_ok((u64)iov, n * 16)) return -C_EFAULT;
-    for (u64 i = 0; i < n; i++) if (iov[2 * i + 1] && !user_ok(iov[2 * i], iov[2 * i + 1])) return -C_EFAULT;
+    if (n && !user_ok(iov, n * 16)) return -C_EFAULT;
+    for (u64 i = 0; i < n; i++) if (!iov_get(iov, i, &at_, &len_)) return -C_EFAULT;
     if (sending) {
         int fds[SOCK_MSG_FDS], nf = 0;
         u64 at;
         if (m[4] && m[5]) {                                     /* the extra data: which files go along */
             u64 c = m[4], end = m[4] + m[5];
             if (!user_ok(m[4], m[5])) return -C_EFAULT;
-            while (c + 16 <= end) {
-                u64 len = *(u64 *)c;
+            while (end - c >= 16) {
+                u64 len = *(volatile u64 *)c;
                 int level = *(int *)(c + 8), type = *(int *)(c + 12);
-                if (len < 16 || c + len > end) break;
+                if (len < 16 || len > end - c) break;
                 if (level == 1 && type == 1)                    /* SOL_SOCKET, SCM_RIGHTS */
                     for (u64 k = 16; k + 4 <= len; k += 4) {
                         int fd = *(int *)(c + k);
@@ -443,7 +453,9 @@ static i64 local_msg(Sock *s, int sending, u64 *m, u64 flags) {
                         if (!fd_get(fd)) return -C_EBADF;
                         fds[nf++] = fd;
                     }
-                c += (len + 7) & ~7ull;
+                len = (len + 7) & ~7ull;
+                if (len > end - c) break;
+                c += len;
             }
         }
         if (!s->out || !s->peer) return s->state == SK_OPEN ? -C_EPIPE : -C_ENOTCONN;
@@ -455,11 +467,12 @@ static i64 local_msg(Sock *s, int sending, u64 *m, u64 flags) {
         at = s->peer->put;                                      /* the files belong to the bytes from here on */
         for (u64 i = 0; i < n; i++) {
             i64 r;
-            if (!iov[2 * i + 1]) continue;
-            r = sock_send(s, (const u8 *)iov[2 * i], iov[2 * i + 1], 0, 0, 0);
+            if (!iov_get(iov, i, &at_, &len_)) { if (!done) return -C_EFAULT; break; }
+            if (!len_) continue;
+            r = sock_send(s, (const u8 *)at_, len_, 0, 0, 0);
             if (r < 0) { if (!done) return r; break; }
             done += (u64)r;
-            if ((u64)r < iov[2 * i + 1]) break;                 /* the pipe is full: the rest later */
+            if ((u64)r < len_) break;                           /* the pipe is full: the rest later */
         }
         if (done && s->peer)
             for (int k = 0; k < nf; k++)
@@ -477,13 +490,14 @@ static i64 local_msg(Sock *s, int sending, u64 *m, u64 flags) {
     }
     for (u64 i = 0; i < n; i++) {                               /* receiving */
         i64 r;
-        if (!iov[2 * i + 1]) continue;
+        if (!iov_get(iov, i, &at_, &len_)) { if (!done) return -C_EFAULT; break; }
+        if (!len_) continue;
         if (!s->in) return -C_ENOTCONN;
-        r = pipe_read(s->in, (u8 *)iov[2 * i], iov[2 * i + 1]);
+        r = pipe_read(s->in, (u8 *)at_, len_);
         if (r < 0) { if (!done) return r; break; }
         s->got += (u64)r;
         done += (u64)r;
-        if ((u64)r < iov[2 * i + 1]) break;
+        if ((u64)r < len_) break;
     }
     {
         int fds[SOCK_MSG_FDS], nf = 0, room = 0, waiting = 0;
@@ -500,7 +514,7 @@ static i64 local_msg(Sock *s, int sending, u64 *m, u64 flags) {
             memcpy((void *)(c + 16), fds, 4 * (u64)nf);
             m[5] = (16 + 4 * (u64)nf + 7) & ~7ull;
         } else m[5] = 0;
-        if (m[0] && user_ok((u64)&m[1], 4)) write_unix(m[0], (u64)&m[1], s->peer ? s->peer->name : "", s->peer ? s->peer->name_len : 0);
+        if (m[0]) write_unix(m[0], b + 8, s->peer ? s->peer->name : "", s->peer ? s->peer->name_len : 0);
     }
     return (i64)done;
 }
@@ -509,21 +523,25 @@ static i64 local_msg(Sock *s, int sending, u64 *m, u64 flags) {
 /* One message of sendmsg / recvmsg (msghdr at m): its first piece of data (what programs send to the network
    is one piece); local connections take all pieces and files (local_msg) */
 static i64 one_msg(Sock *s, int send, u64 b, int flags) {
-    u64 *m = (u64 *)b, *iov;
+    u64 m[7], at, len;
     u32 ip = 0;
     u16 port = 0;
     i64 ret;
     if (!user_ok(b, 56)) return -C_EFAULT;
-    if (s->local) return local_msg(s, send, m, flags);
-    iov = (u64 *)m[2];
-    if (!m[3] || !user_ok((u64)iov, 16) || (iov[1] && !user_ok(iov[0], iov[1]))) return -C_EFAULT;
+    memcpy(m, (const void *)b, sizeof(m));                  /* (once: see iov_get) */
+    if (s->local) {
+        ret = local_msg(s, send, m, b, flags);
+        if (!send && ret >= 0) { ((u64 *)b)[5] = m[5]; *(int *)(b + 48) = (int)m[6]; }     /* how much extra data came, flags */
+        return ret;
+    }
+    if (!m[3] || !user_ok(m[2], 16) || !iov_get(m[2], 0, &at, &len)) return -C_EFAULT;
     if (send) {
         if (m[0] && (ret = read_addr(m[0], (u32)m[1], &ip, &port))) return ret;
-        return sock_send(s, (const u8 *)iov[0], iov[1], ip, port, m[0] != 0);
+        return sock_send(s, (const u8 *)at, len, ip, port, m[0] != 0);
     }
-    ret = sock_recv(s, (u8 *)iov[0], iov[1], &ip, &port);
-    if (ret >= 0 && m[0] && user_ok((u64)&m[1], 4)) write_addr(m[0], (u64)&m[1], ip, port);
-    if (ret >= 0) { m[5] = 0; *(int *)&m[6] = 0; }                             /* no extra data, no flags */
+    ret = sock_recv(s, (u8 *)at, len, &ip, &port);
+    if (ret >= 0 && m[0]) write_addr(m[0], b + 8, ip, port);
+    if (ret >= 0) { ((u64 *)b)[5] = 0; *(int *)(b + 48) = 0; }                             /* no extra data, no flags */
     return ret;
 }
 

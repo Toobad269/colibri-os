@@ -43,12 +43,15 @@ typedef struct {
     char interp[128];
 } ElfInfo;
 
+/* Everything in the file is what somebody wrote there: no offset, size or address is used unchecked */
+static int elf_in_file(Node *node, u64 off, u64 n) { return off <= node->size && n <= node->size - off; }
+
 static int elf_check(Node *node) {
     ElfHeader *e = (ElfHeader *)node->data;
     if (node->size < sizeof(ElfHeader) || memcmp(e->ident, "\x7f" "ELF", 4) || e->ident[4] != 2 || e->machine != 62)
         return -1;
     if (e->type != 3) return -2;                /* only "PIE" (loadable anywhere): Colibri's kernel lives low */
-    if (e->ph_off + (u64)e->ph_count * sizeof(ElfSegment) > node->size) return -1;
+    if (!elf_in_file(node, e->ph_off, (u64)e->ph_count * sizeof(ElfSegment))) return -1;
     return 0;
 }
 
@@ -71,7 +74,8 @@ static int elf_place(Vm *v, Node *node, u64 base, ElfInfo *out) {
             u64 from = (base + s->virt) & ~0xFFFull;
             u64 to = (base + s->virt + s->mem_size + 0xFFF) & ~0xFFFull;
             u32 prot = elf_prot(s->flags);
-            if (s->offset + s->file_size > node->size || s->mem_size > 0x40000000ull || s->file_size > s->mem_size) return -1;
+            if (s->virt > VM_HIGH - base) return -1;
+            if (!elf_in_file(node, s->offset, s->file_size) || s->mem_size > 0x40000000ull || s->file_size > s->mem_size) return -1;
             if (vm_find(v, from)) {                         /* shares its first page with the part before */
                 VmRegion *r = vm_find(v, from);
                 if (vm_protect(v, from, PAGE_SIZE, r->prot | prot) < 0) return -3;
@@ -83,25 +87,27 @@ static int elf_place(Vm *v, Node *node, u64 base, ElfInfo *out) {
             if (s->offset == 0 && !out->phdr) out->phdr = base + s->virt + e->ph_off;
         } else if (s->type == 3) {                          /* PT_INTERP: the loader it needs */
             u64 n = s->file_size < sizeof(out->interp) ? s->file_size : sizeof(out->interp) - 1;
-            if (s->offset + n > node->size) return -1;
+            if (!elf_in_file(node, s->offset, n)) return -1;
             memcpy(out->interp, node->data + s->offset, n);
             out->interp[n] = 0;
         } else if (s->type == 6) {                          /* PT_PHDR */
             out->phdr = base + s->virt;
         }
     }
+    if (out->end <= base || e->entry >= out->end - base) return -1;     /* it starts inside itself */
     return 0;
 }
 
-/* A program without a loader: fix up its own addresses (R_X86_64_RELATIVE) */
-static int elf_relocate(Vm *v, Node *node, u64 base) {
+/* A program without a loader: fix up its own addresses (R_X86_64_RELATIVE) -- only inside itself (up to end) */
+static int elf_relocate(Vm *v, Node *node, u64 base, u64 end) {
     ElfHeader *e = (ElfHeader *)node->data;
     u64 rela = 0, rela_size = 0, rela_ent = 24, j;
     int i;
     for (i = 0; i < e->ph_count; i++) {
         ElfSegment *s = (ElfSegment *)(node->data + e->ph_off + i * sizeof(ElfSegment));
         if (s->type != 2) continue;                         /* PT_DYNAMIC */
-        for (j = 0; j + 16 <= s->file_size && s->offset + j + 16 <= node->size; j += 16) {
+        if (!elf_in_file(node, s->offset, s->file_size)) return -1;
+        for (j = 0; j + 16 <= s->file_size; j += 16) {
             u64 *d = (u64 *)(node->data + s->offset + j);
             if (d[0] == 7) rela = d[1];
             if (d[0] == 8) rela_size = d[1];
@@ -109,11 +115,13 @@ static int elf_relocate(Vm *v, Node *node, u64 base) {
             if (d[0] == 0) break;
         }
     }
-    if (!rela || rela_ent < 24) return 0;
+    if (!rela) return 0;
+    if (rela_ent != 24 || rela_size > node->size) return -1;
     for (j = 0; j + rela_ent <= rela_size; j += rela_ent) {
         u64 r[3], value;
         if (!copy_from_user(v->pml4, base + rela + j, (u8 *)r, 24)) return -1;
         if ((r[1] & 0xFFFFFFFF) != 8) continue;
+        if (r[0] >= end - base || end - base - r[0] < 8) return -1;
         value = base + r[2];
         if (!copy_to_user(v->pml4, base + r[0], (u8 *)&value, 8)) return -1;
     }
@@ -282,7 +290,7 @@ static int loader_start_env(Process *p, Node *node, const char *path, int argc, 
         if (err) return err;
         *entry = interp.entry;
     } else {
-        if (elf_relocate(p->vm, node, LD_PROGRAM)) return -1;
+        if (elf_relocate(p->vm, node, LD_PROGRAM, prog.end)) return -1;
         *entry = prog.entry;
     }
     *sp = loader_stack(p, argc, argv, envc, envp, &prog, prog.interp[0] ? &interp : 0);

@@ -165,7 +165,7 @@ static void stat_fill(Node *node, OpenFile *o, u64 b) {
         *(u32 *)(b + 24) = node->is_dir ? 0040755 : 0100755;   /* no "may run" bit kept per file: every file may */
         *(u64 *)(b + 48) = node->size;
         *(u64 *)(b + 64) = (node->size + 511) / 512;        /* st_blocks */
-        *(u64 *)(b + 72) = *(u64 *)(b + 88) = *(u64 *)(b + 104) = 1700000000ull;   /* no times kept per file */
+        *(u64 *)(b + 72) = *(u64 *)(b + 88) = *(u64 *)(b + 104) = node->mtime ? node->mtime : 1700000000ull;   /* atime, mtime, ctime: when it last changed */
     } else if (o && o->pipe && !o->pipe->tty) *(u32 *)(b + 24) = 0010600;           /* a pipe */
     else if (o && o->sock) *(u32 *)(b + 24) = 0140777;                               /* a socket */
     else *(u32 *)(b + 24) = 0020666;                                                 /* a device or a terminal */
@@ -206,6 +206,8 @@ static i64 lx_mmap(u64 addr, u64 len, u64 prot, u64 flags, int fd, u64 off) {
             return chardev_mmap(o->chr, addr, len, prot, fixed, off);
         }
         if (!o->node || o->node->is_dir) return -C_EINVAL;   /* /dev/zero etc. would come here: not needed yet */
+        if ((flags & LX_MAP_SHARED) && (prot & 2) && (o->flags & 3) == C_O_RDONLY) return -C_EACCES;   /* writes would land in a
+                                                               file it opened for reading only (Linux says the same) */
         if (!node_open_ready(o->node)) return -C_EIO;       /* (still on the stick and not readable now: never a copy of data 0;
                                                                a big file is only made ready to be read piece by piece) */
     }
@@ -484,6 +486,7 @@ static i64 lx_clone(Frame *f, u64 a, u64 b, u64 c, u64 d, u64 e) {
         return ret;
     }
     if ((a & (LX_CLONE_VM | LX_CLONE_SIGHAND | LX_CLONE_THREAD)) != (LX_CLONE_VM | LX_CLONE_SIGHAND | LX_CLONE_THREAD)) return -C_ENOSYS;
+    if ((a & LX_CLONE_SETTLS) && e >= U_END) return -C_EPERM;                       /* (as arch_prctl: only its own addresses) */
     ret = thread_create(f, b, e, (a & LX_CLONE_SETTLS) != 0);
     if (ret > 0) {
         Thread *t = 0;
@@ -512,6 +515,7 @@ static Frame *lx_futex(Frame *f, u64 a, u64 b, u64 c, u64 d, u64 e, u64 g) {
     }
     if (op == 1 || op == 10) return lx_answer(f, wake_address(current, a, (int)c));   /* WAKE, WAKE_BITSET */
     if (op == 3 || op == 4) {                                                   /* REQUEUE, CMP_REQUEUE */
+        if (!user_ok(a, 4) || (a & 3)) return lx_answer(f, user_ok(a, 4) ? -C_EINVAL : -C_EFAULT);
         if (op == 4 && *(volatile u32 *)a != (u32)g) return lx_answer(f, -C_EAGAIN);
         ret = wake_address(current, a, (int)c);
         ret += move_waiters(current, a, e, (int)d);
@@ -552,7 +556,10 @@ static Frame *lx_memory_threads(Frame *f) {
         ret = 0;                                                                    /* interrupt (a full barrier) and answers before we go on */
         break;
     case 158:                                                                       /* arch_prctl */
-        if (a == LX_ARCH_SET_FS) { cur->fs_base = b; wrmsr(MSR_FS_BASE, b); ret = 0; }
+        if (a == LX_ARCH_SET_FS) {
+            if (b >= U_END) ret = -C_EPERM;                                         /* (no address at all: the processor would fault here) */
+            else { cur->fs_base = b; wrmsr(MSR_FS_BASE, b); ret = 0; }
+        }
         else if (a == LX_ARCH_GET_FS) { if (user_ok(b, 8)) { *(u64 *)b = cur->fs_base; ret = 0; } else ret = -C_EFAULT; }
         else if (a == LX_ARCH_SET_GS) {                                             /* GS: the program's while it runs */
             if (b >= U_END) ret = -C_EPERM;                                         /* (as Linux: only its own addresses) */

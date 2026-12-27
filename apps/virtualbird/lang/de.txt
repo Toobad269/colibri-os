@@ -1,0 +1,106 @@
+# Virtual Bird -- German texts (format: sdk/langtab.h)
+
+Virtual Bird
+= Virtual Bird
+Code editor for every language
+= Code-Editor für jede Sprache
+Open Folder
+= Ordner öffnen
+Open Folder...
+= Ordner öffnen …
+New File
+= Neue Datei
+New File...
+= Neue Datei …
+Open File
+= Datei öffnen
+Open File...
+= Datei öffnen …
+Save All
+= Alle speichern
+Close Tab
+= Tab schließen
+Run
+= Ausführen
+Build
+= Bauen
+Test
+= Testen
+Clean
+= Aufräumen
+Stop
+= Stopp
+View
+= Ansicht
+Output
+= Ausgabe
+Problems
+= Probleme
+Plugins
+= Plugins
+Terminal in This Folder
+= Terminal in diesem Ordner
+Reload
+= Neu laden
+Your Plugins Folder
+= Dein Plugin-Ordner
+Plugins read again
+= Plugins neu gelesen
+%s project
+= %s-Projekt
+projects with %s
+= Projekte mit %s
+files: %s
+= Dateien: %s
+(installed)
+= (installiert)
+(downloaded when needed)
+= (wird bei Bedarf geladen)
+your own
+= dein eigenes
+Open a file on the left
+= Öffne links eine Datei
+or make a new one with New File.
+= oder lege mit „Neue Datei“ eine an.
+Open a folder to begin
+= Öffne einen Ordner, um anzufangen
+Your project's files show on the left; Run, Build and Test come from plugins.
+= Links erscheinen die Dateien deines Projekts; Ausführen, Bauen und Testen kommen von Plugins.
+No folder open
+= Kein Ordner offen
+This folder is empty
+= Dieser Ordner ist leer
+Running ...
+= Läuft …
+No problems found in the output
+= Keine Probleme in der Ausgabe gefunden
+%d problem found
+= %d Problem gefunden
+%d problems found
+= %d Probleme gefunden
+Finished, exit code
+= Fertig, Rückgabewert
+No plugin runs this kind of file
+= Kein Plugin kann diese Art Datei ausführen
+Open a file to run it
+= Öffne eine Datei, um sie auszuführen
+Nothing to do for %s here
+= %s: hier gibt es nichts zu tun
+%s needs %s
+= %s braucht %s
+Could not start it
+= Konnte es nicht starten
+Could not open the file
+= Konnte die Datei nicht öffnen
+Close a tab first (16 are open)
+= Schließe zuerst einen Tab (16 sind offen)
+Could not save (the old file is unchanged)
+= Konnte nicht speichern (die alte Datei ist unverändert)
+Saved
+= Gespeichert
+to the open files
+= an den offenen Dateien
+untitled.txt
+= unbenannt.txt
+Run (F5) shows here what the program writes; type here when it asks.
+= Ausführen (F5) zeigt hier, was das Programm schreibt; wenn es fragt, tippst du hier.

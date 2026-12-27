@@ -148,6 +148,7 @@ Node *node_create(const char *path, int is_dir) {
     memcpy(k->name, path, n);
     k->name[n] = 0;
     k->is_dir = is_dir;
+    k->mtime = p->mtime = unix_now();                 /* (its folder changed too, as on Linux) */
     node_link(p, k);
     return k;
 }
@@ -194,6 +195,7 @@ int node_rename(Node *k, const char *to) {
     /* The replacement will switch the destination entry on disk. Deleting
        it first would lose the old version if the new one cannot be saved. */
     if (there) node_unlink_memory(there);
+    k->parent->mtime = p->mtime = unix_now();       /* both folders changed; the file itself keeps its time, as on Linux */
     {
         Node **pp;
         for (pp = &k->parent->child; *pp && *pp != k; pp = &(*pp)->next) ;
@@ -264,6 +266,7 @@ int node_delete(Node *k) {
     if (!k->parent) return -C_EINVAL;
     if (k->is_dir && k->child) return -C_EINVAL;
     if (fat_deleted(k) < 0) return -C_ENOMEM;
+    k->parent->mtime = unix_now();                  /* (its folder changed) */
     node_unlink_memory(k);
     return 0;
 }
@@ -305,12 +308,13 @@ static int node_reserve(Node *k, u64 n) {
 }
 
 int node_write(Node *k, u64 pos, const u8 *src, u64 n) {
-    if (pos + n > 0xFFFFFFFFull) return -C_EFBIG;       /* the stick's FAT32 keeps a file up to 4 GB - 1 byte */
+    if (pos > 0xFFFFFFFFull || n > 0xFFFFFFFFull - pos) return -C_EFBIG;       /* the stick's FAT32 keeps a file up to 4 GB - 1 byte */
     if (!node_ready(k)) return -C_EIO;
     if (!node_reserve(k, pos + n)) return -C_ENOMEM;
     if (pos > k->size) memset(k->data + k->size, 0, pos - k->size);
     memcpy(k->data + pos, src, n);
     if (pos + n > k->size) k->size = pos + n;
+    k->mtime = unix_now();
     files_changed(k);
     return n;
 }
@@ -320,12 +324,13 @@ void node_truncate(Node *k, u64 size) {
     if (k->paged && !size) { node_drop_data(k); k->data = 0; k->capacity = 0; }   /* a big file read piece by piece, emptied */
     else if (k->paged && size < k->size && !node_ready(k)) return;              /* (cut: it is saved whole, so all of it first) */
     else if (!node_ready(k)) return;                   /* (shortened: read first, or the reading would bring the old size back) */
-    if (size < k->size) { k->size = size; files_changed(k); }
+    if (size < k->size) { k->size = size; k->mtime = unix_now(); files_changed(k); }
     else if (size > k->size && size <= 0xFFFFFFFFull && node_reserve(k, size)) {   /* longer (ftruncate up, like SQLite's -shm):
                                                                                       the new part reads as zeros */
         memset(k->data + k->size, 0, size - k->size);
         k->size = size;
         if (k->fm) k->fm->size = size;
+        k->mtime = unix_now();
         files_changed(k);
     }
 }
@@ -503,6 +508,7 @@ void files_init(BootInfo *info) {
         Node *k;
         k = node_create(s->path, s->is_dir);
         if (!k) { klog("File %s does not fit", s->path); continue; }
+        k->mtime = s->mtime;            /* (a folder's: again below -- its files coming in change it) */
         if (s->later) {                 /* still on the stick: there, with its size; read when it is opened (node_ready) */
             k->size = s->size;
             k->lazy = 1;
@@ -517,5 +523,10 @@ void files_init(BootInfo *info) {
             k->capacity = s->size && !((u64)s->data & 0xFFF) ? (s->size + PAGE_SIZE - 1) & ~(u64)0xFFF : 0;   /* ... and is its own: given back when it goes */
         }
     }
+    for (i = 0; i < info->file_count; i++)              /* the folders' own times, from the stick */
+        if (info->files[i].is_dir && info->files[i].mtime) {
+            Node *k = node_find(info->files[i].path);
+            if (k) k->mtime = info->files[i].mtime;
+        }
     klog("Files from the stick: %d (%d of them, %lu MB, stay there until they are opened)", info->file_count, lazy, lazy_bytes >> 20);
 }

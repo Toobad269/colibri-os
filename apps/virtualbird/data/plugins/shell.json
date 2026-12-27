@@ -1,0 +1,7 @@
+{
+  "name": "Shell",
+  "about": "Runs shell scripts with Colibri's sh.",
+  "files": "sh",
+  "run": "sh \"{file}\"",
+  "errors": ["{file}: line {line}"]
+}

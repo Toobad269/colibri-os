@@ -88,7 +88,9 @@ Colibri's key: the installer shows "Checked by Colibri" and refuses one that was
 | [Java 21](../../tree/package/java-21) | 21.0.13-3 | Java 21 (LTS) for programs written in Java, e.g | 159.0 MB |
 | [Java 25](../../tree/package/java-25) | 25.0.5-2 | Java 25 (LTS) for programs written in Java, e.g | 191.9 MB |
 | [Java 8](../../tree/package/java-8) | 8.0.514-1 | Java 8 (LTS) for programs written in Java, e.g | 104.8 MB |
+| [Java 21 Development Kit](../../tree/package/jdk-21) | 21.0.13-1 | Java 21 with its compiler and tools (javac, jar, jshell ...), for making Java programs, e.g | 211.8 MB |
 | [Linux Base](../../tree/package/linux) | 2.7 | What Linux programs need to start: glibc 2.41, the C++ library, glib, Wayland and keyboard layouts, the X11 libraries, FreeType and libpng, and the OpenGL and Vulkan loaders that hand a program to its graphics card's driver | 29.5 MB |
+| [Maven](../../tree/package/maven) | 3.10.3-1 | Apache Maven 3.10, the build tool for Java projects (pom.xml): mvn in the Terminal and in Virtual Bird | 10.2 MB |
 | [Media](../../tree/package/media) | 7.1.6-0+deb13u1 | Sound and video formats for Linux programs: FFmpeg with AAC, H.264, H.265, AV1, VP9, MP3, Opus and more | 124.7 MB |
 | [Python](../../tree/package/python) | 3.13.18-4 | Python 3.13 for scripts and programs written in Python: python3 and python in the Terminal, pip for packages (python3 -m pip install --user NAME) | 47.3 MB |
 | [Linux Sound](../../tree/package/sound) | 1.2.14-2 | Sound for Linux programs: ALSA's library (libasound) and PulseAudio's (apulse), as Firefox uses it | 1.4 MB |
@@ -106,6 +108,7 @@ Colibri's key: the installer shows "Checked by Colibri" and refuses one that was
 | Package | Version | What it is | Size |
 |---|---|---|---|
 | [Onyx](../../tree/package/onyx) | 1.3.2 | Every Minecraft version from Mojang, Fabric and mods from Modrinth in one click, sign-in with your Microsoft account (or an offline name) | 0.8 MB |
+| [Virtual Bird](../../tree/package/virtualbird) | 1.2 | A code editor for every language: your project's files, tabs with coloured code, and Run, Build and Test through plugins (Python, Java, Maven, shell scripts  | 0.3 MB |
 <!-- /packages -->
 
 If a PC restarts again and again while Colibri starts, put an empty file

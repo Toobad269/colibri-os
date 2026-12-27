@@ -1,0 +1,8 @@
+{
+  "name": "Python",
+  "about": "Runs Python files with python3 (Python 3.13, comes with Colibri).",
+  "files": "py pyw",
+  "needs": "python",
+  "run": "python3 -u \"{file}\"",
+  "errors": ["File \"{file}\", line {line}"]
+}

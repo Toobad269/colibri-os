@@ -284,6 +284,20 @@ void c_textview_cursor(const CTextView *t, int *line, int *column) {
     *column = c_utf8_count(s, t->to.at < n ? t->to.at : n) + 1;
 }
 
+void c_textview_place(CTextView *t, int line, int column) {
+    int n, at = 0;
+    const char *s;
+    if (line > t->lines) line = t->lines;
+    if (line < 1) line = 1;
+    s = tv_get(t, line - 1, &n);
+    for (int c = 1; c < column && at < n; c++) {            /* column counts letters, not bytes */
+        at++;
+        while (at < n && ((unsigned char)s[at] & 0xC0) == 0x80) at++;
+    }
+    if (t->how & C_TEXT_EDIT) t->from = t->to = (Place){line - 1, at};
+    c_textview_go(t, line - 1);
+}
+
 int c_textview_modified(const CTextView *t) { return t->done != t->saved; }
 const char *c_textview_get(const CTextView *t, size_t *n) { *n = t->n; return t->text; }
 

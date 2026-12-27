@@ -1,0 +1,11 @@
+{
+  "name": "Java",
+  "about": "Runs a single Java file straight from its source (java File.java), with the Java Development Kit.",
+  "files": "java",
+  "needs": "jdk>=17",
+  "run": "\"{runtime}/bin/java\" \"{file}\"",
+  "errors": [
+    "{file}:{line}: error",
+    "at {any}({file}:{line})"
+  ]
+}

@@ -4,7 +4,7 @@
 
 static u8 *clip_text;
 static u64 clip_n, clip_pages;
-static int user_ok(u64 a, u64 n);
+static int user_ok(u64 a, u64 n);            /* (process.c) */
 
 static void clipboard_clear(void) {
     if (clip_pages) {

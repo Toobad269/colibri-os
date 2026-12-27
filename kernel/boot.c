@@ -100,10 +100,20 @@ static int mac_junk(const u16 *name, int depth) {
 }
 
 /* A file that stays on the stick for now: listed with its size, read when it is first needed (files.c, node_ready) */
+static u64 entry_mtime;                 /* the time of the entry being read (stick_read_dir) */
 static void stick_later(const char *path, int n, u64 size) {
     memcpy(stick_files[stick_count].path, path, n + 1);
     stick_files[stick_count].size = size;
+    stick_files[stick_count].mtime = entry_mtime;
     stick_files[stick_count++].later = 1;
+}
+
+/* EFI_TIME (year u16, month, day, hour, minute, second ...) -> seconds since 1970; 0 = not known */
+static u64 efi_seconds(const u8 *e) {
+    Time t;
+    t.year = e[0] | e[1] << 8; t.month = e[2]; t.day = e[3]; t.hour = e[4]; t.minute = e[5]; t.second = e[6];
+    if (t.year < 1980 || t.month < 1 || t.month > 12 || t.day < 1 || t.day > 31) return 0;
+    return (u64)time_seconds(&t);
 }
 
 static int always_loaded(const char *path) {
@@ -124,6 +134,7 @@ static void stick_read_dir(EFI_BOOT_SERVICES *bs, EFI_FILE_PROTOCOL *dir, const 
         if (EFI_ERROR(dir->Read(dir, &sz, e)) || sz < 82) break;
         fsize = *(u64 *)(e + 8);
         attr = *(u64 *)(e + 72);
+        entry_mtime = efi_seconds(e + 56);                  /* ModificationTime */
         name = (u16 *)(e + 80);
         if (name[0] == '.' && mac_junk(name, depth)) continue;   /* ., .. and the Mac's own hidden files */
         n = (int)strlen(path);
@@ -142,6 +153,7 @@ static void stick_read_dir(EFI_BOOT_SERVICES *bs, EFI_FILE_PROTOCOL *dir, const 
             EFI_FILE_PROTOCOL *sub;
             if (depth > 16) continue;
             memcpy(stick_files[stick_count].path, child, n + 1);
+            stick_files[stick_count].mtime = entry_mtime;
             stick_files[stick_count++].is_dir = 1;
             if (!EFI_ERROR(dir->Open(dir, &sub, name, 1, 0))) {
                 stick_read_dir(bs, sub, child, depth + 1);
@@ -189,6 +201,7 @@ static void stick_read_dir(EFI_BOOT_SERVICES *bs, EFI_FILE_PROTOCOL *dir, const 
             memcpy(stick_files[stick_count].path, child, n + 1);
             stick_files[stick_count].data = buf;
             stick_files[stick_count].size = got;
+            stick_files[stick_count].mtime = entry_mtime;
             stick_files[stick_count++].is_dir = 0;
             stick_bytes += got;
         }

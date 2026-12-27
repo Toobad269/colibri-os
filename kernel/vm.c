@@ -313,7 +313,8 @@ int vm_commit(Vm *v, u64 start, u64 len) {
     return 1;
 }
 
-/* Bytes into a range, whatever its rights (the loader, a mapped file) */
+/* Bytes into a range that was just reserved, whatever its rights (the loader, a mapped file). For memory the
+   program had before: vm_poke */
 int vm_fill(Vm *v, u64 dst, const u8 *src, u64 n) {
     if (!vm_commit(v, dst, n)) return 0;
     return copy_to_user(v->pml4, dst, src, n);
@@ -379,14 +380,18 @@ static int vm_cow_break(Vm *v, u64 addr) {
     return 1;
 }
 
-/* Bytes into another program's memory through the real pages (a fork's child): pages it shares are copied first */
+/* Bytes into a program's memory (the running one's, a fork's child) as if it wrote them itself: only where it
+   may write, and a page it shares (with a fork, with a file) becomes its own first (vm_fault). 1 = done */
+int vm_fault(Vm *v, u64 addr, u64 err);
 int vm_poke(Vm *v, u64 dst, const void *src, u64 n) {
-    for (u64 a = dst & ~0xFFFull; a < dst + n; a += PAGE_SIZE) {
-        VmRegion *r = vm_find(v, a);
-        u64 *e = pt_entry(v->pml4, a, 0);
-        if (e && !(*e & PTE_PRESENT) && (*e & PTE_ZIP) && vm_unzip(v, e, a) != 1) return 0;
-        if (r && (r->prot & VM_W) && vm_cow_break(v, a) == 3) return 0;
-    }
+    if (!n) return 1;
+    if (!user_ok(dst, n)) return 0;
+    for (u64 a = dst & ~0xFFFull; a < dst + n; a += PAGE_SIZE)
+        for (int tries = 0; ; tries++) {                    /* (a file's page: first it comes, then it is copied) */
+            u64 *e = pt_entry(v->pml4, a, 0), there = e && (*e & PTE_PRESENT);
+            if (there && (*e & PTE_USER) && (*e & PTE_WRITE)) break;
+            if (tries == 3 || vm_fault(v, a, 2 | there) != 1) return 0;
+        }
     return copy_to_user(v->pml4, dst, src, n);
 }
 

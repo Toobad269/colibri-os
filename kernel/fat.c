@@ -239,22 +239,35 @@ static int dir_find(Dir *d, const char *name, Found *f) {
     return 0;
 }
 
-/* where the content begins, how big it is, changed now */
-static void entry_set(DirEntry *e, u32 first, u32 size) {
+/* FAT keeps local time, as the PC clock and the programs' clocks have it (unix_now): seconds since 1970 */
+static u64 entry_seconds(const DirEntry *e) {
     Time t;
-    clock_read(&t);
+    if (!e->date) return 0;
+    t.year = 1980 + (e->date >> 9); t.month = (e->date >> 5) & 15; t.day = e->date & 31;
+    t.hour = e->time >> 11; t.minute = (e->time >> 5) & 63; t.second = (e->time & 31) * 2;
+    return (u64)time_seconds(&t);
+}
+
+/* where the content begins, how big it is, when it was changed (seconds since 1970; 0 = now) */
+static void entry_set(DirEntry *e, u32 first, u32 size, u64 mtime) {
+    Time t, now;
+    clock_read(&now);
+    t = now;
+    if (mtime) seconds_time((i64)mtime, &t);
+    if (t.year < 1980 || t.year > 2107) t = now;
     e->cluster_high = (u16)(first >> 16);
     e->cluster_low = (u16)first;
     e->size = size;
-    e->date = e->read_date = (u16)(((t.year - 1980) << 9) | (t.month << 5) | t.day);
+    e->date = (u16)(((t.year - 1980) << 9) | (t.month << 5) | t.day);
     e->time = (u16)((t.hour << 11) | (t.minute << 5) | (t.second / 2));
+    e->read_date = (u16)(((now.year - 1980) << 9) | (now.month << 5) | now.day);
 }
 /* a whole new entry (name: 11 letters, filled up with spaces) */
-static void entry_new(DirEntry *e, const void *name, u8 attr, u32 first, u32 size) {
+static void entry_new(DirEntry *e, const void *name, u8 attr, u32 first, u32 size, u64 mtime) {
     memset(e, 0, sizeof(*e));
     memcpy(e->name, name, sizeof(e->name));
     e->attr = attr;
-    entry_set(e, first, size);
+    entry_set(e, first, size, mtime);
     e->made_date = e->date;
     e->made_time = e->time;
 }
@@ -300,7 +313,7 @@ static void make_short(Dir *d, const char *name, u8 *out) {
 }
 
 /* add a new entry (long name + short name); returns the short entry's index */
-static int dir_add(Dir *d, const char *name, u8 attr, u32 cluster, u32 size) {
+static int dir_add(Dir *d, const char *name, u8 attr, u32 cluster, u32 size, u64 mtime) {
     u16 u[256];
     u8 sn[11];
     int len = fat_name_utf16(name, u, 255), parts = (len + 12) / 13, need = parts + 1, run = 0, at = -1;
@@ -328,7 +341,7 @@ static int dir_add(Dir *d, const char *name, u8 attr, u32 cluster, u32 size) {
             long_set(l, j, ci < len ? u[ci] : ci == len ? 0 : 0xFFFF);
         }
     }
-    entry_new(dir_entry(d, at + parts), sn, attr, cluster, size);
+    entry_new(dir_entry(d, at + parts), sn, attr, cluster, size, mtime);
     return dir_save(d, at, at + parts) < 0 ? -1 : at + parts;
 }
 /* walk a path inside \COLIBRI; create missing folders if asked */
@@ -362,9 +375,9 @@ static u32 dir_for(const char *path, int create, const char **last) {
             if (!c) { dir_free(&d); return 0; }
             memset(z, 0, PAGE_SIZE);
             for (u32 s = 1; s < vol.spc; s++) wr(cluster_sector(c) + s, 1, z);
-            entry_new(&dots[0], ".          ", ATTR_FOLDER, c, 0);
-            entry_new(&dots[1], "..         ", ATTR_FOLDER, cur == vol.root_cluster ? 0 : cur, 0);
-            if (wr(cluster_sector(c), 1, z) < 0 || dir_add(&d, part_name, ATTR_FOLDER, c, 0) < 0) { dir_free(&d); return 0; }
+            entry_new(&dots[0], ".          ", ATTR_FOLDER, c, 0, 0);
+            entry_new(&dots[1], "..         ", ATTR_FOLDER, cur == vol.root_cluster ? 0 : cur, 0, 0);
+            if (wr(cluster_sector(c), 1, z) < 0 || dir_add(&d, part_name, ATTR_FOLDER, c, 0, 0) < 0) { dir_free(&d); return 0; }
             dir_free(&d);
             cur = c;
         }
@@ -419,8 +432,8 @@ fail:
 }
 
 /* an existing file's entry switched over to other content */
-static int entry_switch(Dir *d, int entry, u32 first, u32 size) {
-    entry_set(dir_entry(d, entry), first, size);
+static int entry_switch(Dir *d, int entry, u32 first, u32 size, u64 mtime) {
+    entry_set(dir_entry(d, entry), first, size, mtime);
     dir_entry(d, entry)->attr |= ATTR_CHANGED;
     return dir_save(d, entry, entry);
 }
@@ -428,7 +441,8 @@ static int entry_switch(Dir *d, int entry, u32 first, u32 size) {
 /* a notice from the saving worker (it has no lock: fat_service shows it) */
 static const char *volatile fat_note;
 
-static int write_file(const char *path, const u8 *data, u64 size) {
+/* mtime: when it was changed (seconds since 1970; 0 = now) */
+static int write_file(const char *path, const u8 *data, u64 size, u64 mtime) {
     const char *name;
     u32 dirc, first = 0;
     Dir d;
@@ -449,7 +463,7 @@ static int write_file(const char *path, const u8 *data, u64 size) {
         static int told;
         klog("Stick: %s -- no room for the old and the new copy together: the old one goes first", path);
         if (!told) { told = 1; fat_note = ON_DRIVE("The stick is almost full: files are saved without a spare copy. Make some room.", "The SSD is almost full: files are saved without a spare copy. Make some room."); }
-        if (entry_switch(&d, f.entry, 0, 0) < 0 || win_flush() < 0 || drive_flush(vol.disk) < 0) { r = -1; goto out; }
+        if (entry_switch(&d, f.entry, 0, 0, mtime) < 0 || win_flush() < 0 || drive_flush(vol.disk) < 0) { r = -1; goto out; }
         chain_free(f.cluster);
         f.cluster = 0;
         if (win_flush() < 0) { r = -1; goto out; }
@@ -463,8 +477,8 @@ static int write_file(const char *path, const u8 *data, u64 size) {
     if (w < 0) goto out;
     if (win_flush() < 0 || drive_flush(vol.disk) < 0) goto undo;    /* the new content is safe ... */
     if (there) {
-        if (entry_switch(&d, f.entry, first, (u32)size) < 0) goto undo;     /* ... now the entry points to it */
-    } else if (dir_add(&d, name, ATTR_CHANGED, first, (u32)size) < 0) goto undo;
+        if (entry_switch(&d, f.entry, first, (u32)size, mtime) < 0) goto undo;     /* ... now the entry points to it */
+    } else if (dir_add(&d, name, ATTR_CHANGED, first, (u32)size, mtime) < 0) goto undo;
     r = win_flush();
     if (there && f.cluster) {
         if (drive_flush(vol.disk) < 0) r = -1;
@@ -738,6 +752,7 @@ static int move_path(const char *from, const char *to) {
     if (dst == &b && dir_load(&b, td) < 0) { dir_free(&a); return -1; }
     /* Switch an existing destination in place, without a gap where neither
        version is there. After a retry, both entries may already share a chain. */
+    u64 moved_time = entry_seconds(dir_entry(&a, f.entry));      /* (a move keeps the file's time, as on Linux) */
     int replace = dir_find(dst, tname, &t) && !(dst == &a && t.entry == f.entry);
     if (replace && t.is_dir) {
         /* A folder there on the stick was deleted before the file moved in (the deletes come after the
@@ -752,8 +767,8 @@ static int move_path(const char *from, const char *to) {
         return r;
     }
     if (replace) {
-        if (t.is_dir || entry_switch(dst, t.entry, f.cluster, f.size) < 0) r = -1;
-    } else if (dir_add(dst, tname, ATTR_CHANGED, f.cluster, f.size) < 0) r = -1;
+        if (t.is_dir || entry_switch(dst, t.entry, f.cluster, f.size, moved_time) < 0) r = -1;
+    } else if (dir_add(dst, tname, ATTR_CHANGED, f.cluster, f.size, moved_time) < 0) r = -1;
     if (!r && (win_flush() < 0 || drive_flush(vol.disk) < 0)) r = -1;
     if (!r) {
         if (replace && t.cluster != f.cluster) chain_free(t.cluster);
@@ -878,7 +893,7 @@ static int flush_changed(void) {
     for (;;) {
         char path[256];
         u8 *copy = 0;
-        u64 size, pages = 0, f;
+        u64 size, pages = 0, f, mtime;
         int is_dir, ok = 1;
         Node *k;
         if (!irq_enabled()) guard_pet();                     /* (long legit work in the kernel loop) */
@@ -890,6 +905,7 @@ static int flush_changed(void) {
         node_path(k, path, sizeof(path));
         is_dir = k->is_dir;
         size = k->size;
+        mtime = k->mtime;
         if (!is_dir && size) {                          /* (from the files' area: its pages need not lie side by side --
                                                            a 16 MB file found no such piece once Firefox ran, and was
                                                            left as an empty file on the SSD) */
@@ -910,7 +926,7 @@ static int flush_changed(void) {
             format(p2, sizeof(p2), "%s/x", path);
             ok = dir_for(p2, 1, &last) != 0;
         } else if (size && !copy) { ok = 0; klog("Stick: no memory to save %s now -- tries again", path); }
-        else if (write_file(path, copy, size) < 0) { ok = 0; klog("Stick: could not save %s", path); }
+        else if (write_file(path, copy, size, mtime) < 0) { ok = 0; klog("Stick: could not save %s", path); }
         if (copy) fa_free(copy, 0, pages);
         if (!ok) {
             r = -1;
@@ -1326,13 +1342,13 @@ out:
 
 /* A file still on the stick (lazy, files.c): read from the home volume, written to the open one.
    Its place on the stick is its place in the tree: renaming or changing it reads it first. */
-static int copy_lazy(const char *path, Volume *home) {
+static int copy_lazy(const char *path, Volume *home, u64 mtime) {
     u64 size = 0;
     Volume target = vol_use(*home);
     u8 *data = read_file(path, &size);
     int r;
     *home = vol_use(target);
-    r = data ? write_file(path, data, size) : -1;
+    r = data ? write_file(path, data, size, mtime) : -1;
     if (data) pages_free((u64)data, file_pages(size));
     return r;
 }
@@ -1349,7 +1365,7 @@ static int copy_tree(Node *n, char *path, int len, int (*skip)(const char *path)
             const char *last;
             format(p2, sizeof(p2), "%s/x", path);
             if (!dir_for(p2, 1, &last) || copy_tree(k, path, l, skip, done, home) < 0) return -1;
-        } else if (k->lazy || k->paged ? copy_lazy(path, home) < 0 : write_file(path, k->data, k->size) < 0) {   /* (read piece by piece: unchanged, from the stick) */
+        } else if (k->lazy || k->paged ? copy_lazy(path, home, k->mtime) < 0 : write_file(path, k->data, k->size, k->mtime) < 0) {   /* (read piece by piece: unchanged, from the stick) */
             klog("Install: could not copy %s", path);
             return -1;
         }
@@ -1368,11 +1384,11 @@ int fat_install_copy(int d, u64 first, int (*skip)(const char *path)) {
     Volume keep = vol_use((Volume){.disk = d});                      /* the stick, put aside */
     if (!vol_open(first)) { klog("Install: the new part does not open"); goto back; }
     vol.base = vol.root_cluster;                                     /* first the top level: \EFI\BOOT */
-    if (!start_info->loader || write_file("EFI/BOOT/BOOTX64.EFI", start_info->loader, start_info->loader_size) < 0) {
+    if (!start_info->loader || write_file("EFI/BOOT/BOOTX64.EFI", start_info->loader, start_info->loader_size, 0) < 0) {
         klog("Install: the start program could not be written");
         goto back;
     }
-    if (start_info->rescue && write_file("EFI/BOOT/RESCUE.PAK", start_info->rescue, start_info->rescue_size) < 0) goto back;
+    if (start_info->rescue && write_file("EFI/BOOT/RESCUE.PAK", start_info->rescue, start_info->rescue_size, 0) < 0) goto back;
     vol.base = dir_for("COLIBRI/x", 1, &last);                       /* then \COLIBRI and everything in it */
     if (!vol.base) goto back;
     path[0] = 0;

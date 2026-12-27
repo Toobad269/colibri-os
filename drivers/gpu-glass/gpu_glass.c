@@ -44,6 +44,7 @@ int setvbuf(FILE *, char *, int, size_t);
 extern FILE *stdout;
 struct timespec { long tv_sec, tv_nsec; };
 int clock_gettime(int, struct timespec *);
+int nanosleep(const struct timespec *, struct timespec *);
 void exit(int);
 #define RTLD_NOW 2
 #define RTLD_GLOBAL 0x100
@@ -428,6 +429,8 @@ static int glass_ready(const char *dir, VkBuffer b0) {
 }
 
 /* One glass on the card, waited for (no system call: the card's fence is memory); 0 = done */
+#define JOB_GIVE_UP_MS 3000
+#define JOB_HANGS (-1000)
 static int glass_run(Job job) {
     Barrier mb = {46, 0, 0x40, 0x20 | 0x40}, hb = {46, 0, 0x40, 0x2000};
     int order[16], no = 0;                                              /* shrink, 3 x (rows, columns), colour, grow */
@@ -452,8 +455,19 @@ static int glass_run(Job job) {
     resetFences(dev, 1, &fence);
     SubmitInfo sub = {4, 0, 0, 0, 0, 1, &cmd, 0, 0};
     if (submit(queue, 1, &sub, fence)) return -1;
-    for (int st; (st = fenceStatus(dev, fence)) != 0; ) if (st < 0) return st;
-    return 0;
+    /* A job takes a few ms. One the card never finishes (it hangs: see "Xid" in the log) must not keep this program
+       spinning for ever: after JOB_GIVE_UP_MS it gives up, and the processor draws the glass again. */
+    struct timespec t0, t;
+    clock_gettime(1, &t0);
+    for (unsigned n = 1; ; n++) {
+        int st = fenceStatus(dev, fence);
+        if (st == 0) return 0;
+        if (st < 0) return st;
+        if (!(n & 1023)) {
+            clock_gettime(1, &t);
+            if ((t.tv_sec - t0.tv_sec) * 1000 + (t.tv_nsec - t0.tv_nsec) / 1000000 > JOB_GIVE_UP_MS) return JOB_HANGS;
+        }
+    }
 }
 
 /* --- gpu-glass test: the card against the processor, on a test picture --- */
@@ -526,6 +540,27 @@ typedef struct {                                /* sdk/abi.h: CGlassMail */
 #define SYS_CORES 568
 #define C_GPU_GLASS 9
 #define IDLE_MS 500                             /* no glass for so long: the helper sleeps (looks every few ms) */
+#define C_GPU_STATE 7
+#define C_GPU_NVIDIA_SHOW 8
+#define C_GPU_WORKING 1
+int access(const char *, int);
+/* "sudo gpu nvidia show" returns at once and the driver goes on starting the card for a while: a job sent to the card
+   in the middle of that (the picture changing over) can hang it. So: wait until the driver has finished. */
+static int card_started(void) {
+    static char text[2048];
+    char one;
+    if (access("/dev/nvidiactl", 0) != 0) {                             /* not started yet: start it (one command does it all) */
+        printf("gpu-glass: starting the graphics card (this takes a few seconds) ...\n");
+        long r = raw6(SYS_GPU, C_GPU_NVIDIA_SHOW, (long)text, sizeof(text), 0, 0, 0);
+        if (r < 0 && r != -16) { printf("gpu-glass: the card did not start (%ld)\n", -r); return -1; }   /* (16: already at work) */
+    }
+    if (raw6(SYS_GPU, C_GPU_STATE, (long)&one, 1, 0, 0, 0) != C_GPU_WORKING) return 0;
+    printf("gpu-glass: the graphics card is still starting -- waiting until it is done ...\n");
+    struct timespec nap = {0, 200000000};
+    while (raw6(SYS_GPU, C_GPU_STATE, (long)&one, 1, 0, 0, 0) == C_GPU_WORKING) nanosleep(&nap, 0);
+    printf("gpu-glass: the card is ready\n");
+    return access("/dev/nvidiactl", 0) == 0 ? 0 : -1;
+}
 static long gpu_glass_call(CGpuGlass *q) { return raw6(SYS_GPU, C_GPU_GLASS, (long)q, sizeof(*q), 0, 0, 0); }
 static inline u64 rdtsc(void) { u32 lo, hi; __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi)); return (u64)hi << 32 | lo; }
 int nanosleep(const struct timespec *, struct timespec *);
@@ -568,6 +603,7 @@ static int serve(const char *dir) {
     VkDeviceMemory m0;
     void *map;
     long r;
+    if (card_started()) { printf("gpu-glass: the graphics card is not there -- see: gpu\n"); return 1; }
     memset(&q, 0, sizeof(q));
     if ((r = gpu_glass_call(&q)) < 0) { printf("gpu-glass: the kernel says no (%ld) -- start it with sudo\n", -r); return 1; }
     PW = (int)q.width; PH = (int)q.height;
@@ -581,7 +617,11 @@ static int serve(const char *dir) {
     {
         Job warm;
         job_make(&warm, 0, 0, PW, PH, 0, 0x6CFAFBFFu, PW >= 2560 ? 72 : 36, PW >= 2560 ? 2 : 1);
-        for (int i = 0; i < 40; i++) if (glass_run(warm)) { printf("gpu-glass: the card failed while warming up\n"); return 1; }
+        for (int i = 0; i < 40; i++) if ((r = glass_run(warm)) != 0) {
+            if (r == JOB_HANGS) printf("gpu-glass: the card did not finish a job in %d s -- it hangs (restart the PC; the processor draws the glass meanwhile)\n", JOB_GIVE_UP_MS / 1000);
+            else printf("gpu-glass: the card failed while warming up (%ld)\n", r);
+            return 1;
+        }
         long pages = prefault();
         printf("gpu-glass: warmed up (%ld pages touched)\n", pages);
     }
@@ -655,6 +695,7 @@ static int serve(const char *dir) {
             __atomic_store_n(&m->done, seq, __ATOMIC_RELEASE);
             last = seq;
             idle_since = rdtsc();
+            if (st == JOB_HANGS) { printf("gpu-glass: the card did not finish a job in %d s -- it hangs; back to the processor (restart the PC to try again)\n", JOB_GIVE_UP_MS / 1000); return 1; }
             if (st < -1) { printf("gpu-glass: the card failed (%d) -- back to the processor\n", st); return 1; }
             continue;
         }

@@ -82,7 +82,7 @@ static Frame *thread_exit(Frame *f, int code) {
     (void)code;
     if (t->clear_tid && t->clear_tid >= U_PROGRAM && t->clear_tid + 4 <= U_END) {
         u32 zero = 0;
-        if (vm_covered(current->vm, t->clear_tid, 4) && vm_fill(current->vm, t->clear_tid, (const u8 *)&zero, 4))
+        if (vm_poke(current->vm, t->clear_tid, &zero, 4))
             wake_address(current, t->clear_tid, 1);         /* "join": who waits for this thread */
     }
     t->state = TS_DEAD;

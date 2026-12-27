@@ -315,6 +315,12 @@ Save as:
 = Sichern als:
 Files: %s
 = Dateien: %s
+Choose a folder
+= Wähle einen Ordner
+Choose
+= Auswählen
+Choose a Folder
+= Ordner auswählen
 “%s” already exists. Replace it?
 = „%s“ gibt es schon. Ersetzen?
 Could not create the folder

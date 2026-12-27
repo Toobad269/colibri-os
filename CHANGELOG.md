@@ -14,6 +14,21 @@ Die fertigen Stick-Inhalte liegen als ZIP bei den GitHub-Releases
 Die genaue Nummer steht beim Hochfahren, in Einstellungen → General,
 im Terminal (`version`) und in der Notfall-Konsole.
 
+## 0.9.9.8 — 28.12.2026
+
+- **Wichtige Sicherheitsfixes, bitte aktualisieren.** Programme konnten an mehreren Stellen Speicher des Systems
+  oder Systemdateien erreichen, die ihnen nicht gehören. Diese Stellen sind zu; der Kernel prüft Adressen, Längen
+  und Nummern von Programmen jetzt direkt dort, wo er sie benutzt.
+- **Der Installer schützt vorhandene Apps:** Ein unsigniertes Paket kann sich nicht mehr als eine App oder Runtime
+  von Colibri ausgeben und auch keine signierte App ersetzen. Ersetzt ein unsigniertes Paket ein anderes
+  unsigniertes, steht das in der Rückfrage. **Achtung:** Unsignierte Apps, die vor dieser Version installiert
+  wurden, müssen vor einem Update einmal entfernt werden.
+- Beschädigte oder verbogene Programmdateien starten nicht mehr, statt mitten im Start abzustürzen.
+- Neuer Test `tests/borders_test.c`: 47 Prüfungen, was ein Programm nicht erreichen darf.
+- Dateien behalten ihre Änderungszeit, auch nach einem Neustart.
+- Virtual Bird 1.2 (Code-Editor) sowie Java-Entwicklerpaket und Maven als Runtimes.
+- `gpu-glass` startet die Grafikkarte selbst und gibt auf, wenn sie eine Aufgabe 3 Sekunden lang nicht beendet.
+
 ## 0.9.9.7 — 23.12.2026
 
 - **Weniger Kernel-Sperre:** „Welche Nummer hat mein Programm / mein Faden?“ (`getpid`, `gettid`) wird jetzt ohne

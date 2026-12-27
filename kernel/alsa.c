@@ -390,12 +390,38 @@ static void pcm_status(AlsaPcm *a, AStatus *st) {
     st->driver_tstamp = st->tstamp;
 }
 
+/* Is there room at arg for what this request reads or writes there? The size in the request itself is only what the
+   program says: a wrong one (0) must not open the kernel's memory. need: what we use; 0 = arg is no address */
+static int snd_arg_ok(u64 arg, u32 said, u64 need) { return !(said || need) || user_ok(arg, said > need ? said : need); }
+static u64 pcm_arg_size(u32 nr) {
+    switch (nr) {
+    case 0x00: return sizeof(i32);
+    case 0x01: return sizeof(PcmInfo);
+    case 0x10: case 0x11: return sizeof(HwParams);
+    case 0x13: return sizeof(SwParams);
+    case 0x20: case 0x24: return sizeof(AStatus);
+    case 0x21: case 0x46: case 0x49: return sizeof(u64);
+    case 0x23: return sizeof(SyncPtr);
+    case 0x32: return 6 * sizeof(u32);
+    case 0x50: return sizeof(Xferi);
+    }
+    return 0;
+}
+static u64 ctl_arg_size(u32 nr) {
+    switch (nr) {
+    case 0x00: case 0x20: case 0x30: case 0x40: case 0x43: case 0xd1: return sizeof(i32);
+    case 0x01: return sizeof(CardInfo);
+    case 0x10: return 4 * sizeof(u32);
+    case 0x31: return sizeof(PcmInfo);
+    }
+    return 0;
+}
 static i64 pcm_ioctl(CharDev *d, void *ctx, u64 cmd, u64 arg) {
     AlsaPcm *a = ctx;
     SndStream *s = ap_stream(a);
     u32 nr = (u32)cmd & 0xFFFF, size = (u32)(cmd >> 16) & 0x3FFF;
     if ((nr >> 8) != 'A') return -C_ENOTTY;
-    if (size && !user_ok(arg, size)) return -C_EFAULT;
+    if (!snd_arg_ok(arg, size, pcm_arg_size(nr & 0xFF))) return -C_EFAULT;
     switch (nr & 0xFF) {
     case 0x00: *(i32 *)arg = ALSA_PCM_VERSION; return 0;                       /* PVERSION */
     case 0x01: pcm_info((PcmInfo *)arg); return 0;                             /* INFO */
@@ -481,7 +507,7 @@ static i64 pcm_ioctl(CharDev *d, void *ctx, u64 cmd, u64 arg) {
         a->state = AS_XRUN;
         return 0;
     case 0x50: {                                                                /* WRITEI_FRAMES */
-        Xferi *x = (Xferi *)arg;
+        Xferi x_ = *(Xferi *)arg, *x = &x_;                                     /* (a copy: another thread could change it) */
         i64 r;
         if (!s) return -C_EBADFD;
         if (!s->frame || x->frames > (u64)SND_RING / s->frame) return -C_EINVAL;   /* (frames * frame must not wrap past the check) */
@@ -489,7 +515,7 @@ static i64 pcm_ioctl(CharDev *d, void *ctx, u64 cmd, u64 arg) {
         r = pcm_put(a, (const u8 *)x->buf, x->frames);
         if (r == -C_EAGAIN) return chardev_later(d, ctx);                       /* full: waits (or -EAGAIN when it may not) */
         if (r < 0) return r;
-        x->result = r;
+        ((Xferi *)arg)->result = r;
         return 0;
     }
     case 0x32: {                                                                /* CHANNEL_INFO: where a channel lies in the mapped ring */
@@ -533,7 +559,7 @@ static i64 ctl_ioctl(CharDev *d, void *ctx, u64 cmd, u64 arg) {
     u32 nr = (u32)cmd & 0xFFFF, size = (u32)(cmd >> 16) & 0x3FFF;
     (void)d; (void)ctx;
     if ((nr >> 8) != 'U') return -C_ENOTTY;
-    if (size && !user_ok(arg, size)) return -C_EFAULT;
+    if (!snd_arg_ok(arg, size, ctl_arg_size(nr & 0xFF))) return -C_EFAULT;
     switch (nr & 0xFF) {
     case 0x00: *(i32 *)arg = ALSA_CTL_VERSION; return 0;                       /* PVERSION */
     case 0x01: {                                                                /* CARD_INFO */

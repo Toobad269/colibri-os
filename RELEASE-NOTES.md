@@ -439,3 +439,14 @@ Big files, files over SSH, the internet for Linux programs, and a more even look
 - getpid and gettid are answered without the big kernel lock (Nvidia's library asks gettid over a thousand times
   a second, also inside glass jobs the screen waits for).
 - gpu-glass warms up before it takes over and reports which clocks and system calls it sees.
+
+## 0.9.9.8
+
+- Important security fixes, please update. In several places a program could reach memory of the system or system
+  files that are not its own. The kernel now checks addresses, lengths and numbers from programs where it uses them.
+- The Installer protects what is installed: an unsigned package can no longer pose as an app or runtime of Colibri,
+  nor replace a signed one. Unsigned apps installed before this version have to be removed once before an update.
+- Damaged program files are refused instead of crashing while they start.
+- Files keep their change time, also after a restart.
+- Virtual Bird 1.2; the Java Development Kit and Maven as runtimes.
+- gpu-glass starts the graphics card itself and gives up on a job the card does not finish within 3 s.

@@ -281,5 +281,20 @@ def streamer():
     save(flat((158, 122, 255), (92, 62, 214), m), "streamer")
 
 
+def virtualbird():
+    """Code: < / > -- two angle brackets and a slash between them"""
+    m, d = new_mask()
+    w = 62
+    for pts in (((400, 340), (250, 512), (400, 684)), ((624, 340), (774, 512), (624, 684))):
+        d.line(pts, fill=255, width=w, joint="curve")
+        for x, y in pts:
+            d.ellipse([x - w // 2, y - w // 2, x + w // 2, y + w // 2], fill=255)
+    a, b = (560, 330), (464, 694)
+    d.line([a, b], fill=255, width=w)
+    for x, y in (a, b):
+        d.ellipse([x - w // 2, y - w // 2, x + w // 2, y + w // 2], fill=255)
+    save(flat((96, 140, 255), (110, 60, 220), m), "virtualbird")
+
+
 if __name__ == "__main__":
-    calculator(); files(); settings(); terminal(); texteditor(); powerbird(); pagebird(); countbird(); browser(); birdwatcher(); preview(); streamer()
+    calculator(); files(); settings(); terminal(); texteditor(); powerbird(); pagebird(); countbird(); browser(); birdwatcher(); preview(); streamer(); virtualbird()

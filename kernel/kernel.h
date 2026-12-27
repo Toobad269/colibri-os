@@ -40,6 +40,7 @@ typedef struct StickFile {
     u64 size;
     int is_dir;
     int later;                  /* left on the stick (data = 0): files.c (node_ready) reads it the first time it is opened */
+    u64 mtime;                  /* last changed, seconds since 1970 (0 = not known) */
 } StickFile;
 
 void kernel_main(BootInfo *info);
@@ -454,6 +455,7 @@ void rtc_read(Time *t);         /* the PC's own clock, as it is */
    system.clock_utc, system.tz_minutes, system.tz_dst: 0 none, 1 EU, 2 USA) */
 void clock_read(Time *t);
 i64 time_seconds(const Time *t);              /* seconds since 1970 */
+u64 unix_now(void);                           /* process.c: now in seconds since 1970, as programs' clocks say (files' times) */
 void seconds_time(i64 s, Time *t);
 int weekday(const Time *t);                   /* 0 = Sunday */
 
@@ -474,6 +476,7 @@ typedef struct Node {
     struct FileMem *fm;         /* its pages are shown to programs (mmap): they stay while one still maps them */
     int paged;                  /* a big file from the stick, read piece by piece (1; 2 = being read whole) */
     u32 *chain, chain_n;        /* ... where its pieces lie on the stick */
+    u64 mtime;                  /* last changed, seconds since 1970 on the clock programs see (stat: make, Maven ...) */
     struct Node *parent, *child, *next;
 } Node;
 /* A file's pages that programs see through mmap (instead of a copy each). Kept as long as the file or a

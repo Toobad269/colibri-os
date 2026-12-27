@@ -1,0 +1,8 @@
+{
+  "name": "pip",
+  "about": "Python projects with a requirements.txt: Build installs the packages it lists.",
+  "project": "requirements.txt",
+  "needs": "python",
+  "build": "python3 -m pip install --user -r requirements.txt",
+  "errors": ["File \"{file}\", line {line}"]
+}

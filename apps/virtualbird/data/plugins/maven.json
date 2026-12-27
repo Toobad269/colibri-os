@@ -1,0 +1,18 @@
+{
+  "name": "Maven",
+  "about": "Java projects with a pom.xml: Build packs them (mvn package), Test runs their tests, Run starts the class open in front (exec:java).",
+  "project": "pom.xml",
+  "files": "java",
+  "needs": [
+    "jdk>=17",
+    "maven"
+  ],
+  "run": "mvn -B -q compile exec:java -Dexec.mainClass={class}",
+  "build": "mvn -B package",
+  "test": "mvn -B test",
+  "clean": "mvn -B clean",
+  "errors": [
+    "[ERROR] {file}:[{line},{col}]",
+    "[WARNING] {file}:[{line},{col}]"
+  ]
+}

@@ -165,3 +165,10 @@ The download could not be saved (stick full?).
 
 Ready to use: %s
 = Jetzt bereit: %s
+
+This package wants to be "%s". That name belongs to Colibri, and the package is not from Colibri. It was not installed.
+= Dieses Paket will „%s“ sein. Der Name gehört Colibri, das Paket kommt aber nicht von Colibri. Es wurde nicht installiert.
+This package would replace "%s", but it is not signed by Colibri. It was not installed. If you really want it, remove "%s" yourself first.
+= Dieses Paket würde „%s“ ersetzen, ist aber nicht von Colibri unterschrieben. Es wurde nicht installiert. Wenn du es wirklich willst, entferne „%s“ vorher selbst.
+It replaces "%s", which is installed now.
+= Es ersetzt „%s“, das jetzt installiert ist.

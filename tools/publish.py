@@ -259,7 +259,7 @@ def main():
     if not new and out("git", "tag", "-l", tag, cwd=copy):     # (this version's source is out already: stopped later last time)
         print(f"the source of {v} is public already: on with the release")
     elif out("git", "status", "--porcelain", cwd=copy):
-        out("git", "commit", "-q", "-m", f"Colibri {v}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>", cwd=copy)
+        out("git", "commit", "-q", "-m", f"Colibri {v}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>", cwd=copy)
         out("git", "tag", "-a", tag, "-m", f"Colibri {v}", cwd=copy)
         if words[0] in out("git", "log", "--format=%ae %ce", cwd=copy) + out("git", "cat-file", "-p", tag, cwd=copy):
             sys.exit("The private address is in the commit, nothing was published")

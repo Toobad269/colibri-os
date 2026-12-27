@@ -46,16 +46,7 @@ static u64 sig_bit(int sig) { return 1ull << (sig - 1); }
 static int sig_default_ignored(int sig) { return sig == 17 || sig == 23 || sig == 28 || sig == 18; }   /* CHLD URG WINCH CONT */
 
 /* Writing to / reading from the program's stack: only where it may */
-static int sig_user_write(u64 dst, const void *src, u64 n) {
-    Vm *v = current->vm;
-    u64 a;
-    if (dst < U_PROGRAM || dst + n > U_END || dst + n < dst) return 0;
-    for (a = dst & ~0xFFFull; a < dst + n; a += PAGE_SIZE) {
-        VmRegion *r = vm_find(v, a);
-        if (!r || !(r->prot & VM_W)) return 0;
-    }
-    return vm_fill(v, dst, (const u8 *)src, n);
-}
+static int sig_user_write(u64 dst, const void *src, u64 n) { return vm_poke(current->vm, dst, src, n); }
 
 static int sig_user_read(u64 src, void *dst, u64 n) {
     Vm *v = current->vm;
@@ -94,6 +85,7 @@ static int signal_start(Frame *f, int sig, int code, u64 addr, int from_pid) {
     u64 sp, fpstate, base;
     int on_alt;
     if (a->handler == SIG_DFL_ || a->handler == SIG_IGN_ || !(a->flags & SA_RESTORER_)) return 0;
+    if (a->handler >= U_END) return 0;                      /* (no address at all: going there would fault in the kernel) */
     on_alt = cur->alt_size && f->rsp > cur->alt_sp && f->rsp <= cur->alt_sp + cur->alt_size;
     if ((a->flags & SA_ONSTACK_) && cur->alt_size && !on_alt) sp = cur->alt_sp + cur->alt_size;
     else sp = f->rsp - 128;                                 /* keep the "red zone" below the stack pointer */
@@ -303,7 +295,7 @@ static Frame *sys_sigreturn(Frame *f) {
     UContext uc;
     u8 fx[512] __attribute__((aligned(16)));
     u64 base = f->rsp - 8;                                  /* the handler's "ret" took pretcode */
-    if (!sig_user_read(base + 8, &uc, sizeof(uc))) {
+    if (!sig_user_read(base + 8, &uc, sizeof(uc)) || uc.mc.rip >= U_END) {
         process_kill(current->pid, "its signal handler broke its stack");
         return schedule(f);
     }

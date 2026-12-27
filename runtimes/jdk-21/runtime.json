@@ -1,0 +1,12 @@
+{
+  "name": "Java 21 Development Kit",
+  "family": "jdk",
+  "group": "Runtimes",
+  "version": "21.0.13-1",
+  "author": "Eclipse Adoptium",
+  "description": "Java 21 with its compiler and tools (javac, jar, jshell ...), for making Java programs, e.g. in Virtual Bird or with Maven. Official Temurin build for Linux (glibc), running on Colibri's Linux layer.",
+  "folder": "extern.nosync/linux-dl/jdk/colibri",
+  "needs": [
+    "linux"
+  ]
+}

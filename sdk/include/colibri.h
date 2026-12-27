@@ -350,6 +350,7 @@ int c_menu_pick(int window_id, int item);                 /* (taskbar) */
    1 = chosen (out has the full path), 0 = cancelled. Save asks before replacing a file. */
 int c_open_dialog(CWindow *parent, const char *title, const char *types, char *out, int max);
 int c_save_dialog(CWindow *parent, const char *title, const char *suggested, char *out, int max);
+int c_folder_dialog(CWindow *parent, const char *title, char *out, int max);   /* a folder (Choose: the one marked, else the one shown) */
 
 /* --- Pictures (PNG, JPEG, GIF, BMP, ICO, QOI) and unpacking (DEFLATE) --------------
    Pixels are 0xAARRGGBB, w * h of them, from malloc: free() them. 0 = cannot read. */
@@ -632,6 +633,7 @@ int c_textview_modified(const CTextView *t);                     /* changed sinc
 int c_textview_command(CTextView *t, int key);                   /* 'z' undo, 'y' redo, 'x' cut, 'c' copy, 'v' paste, 'a' mark all (the Ctrl keys do it by themselves) */
 void c_textview_insert(CTextView *t, const char *text);          /* at the cursor, instead of what is marked */
 void c_textview_cursor(const CTextView *t, int *line, int *column);     /* from 1 */
+void c_textview_place(CTextView *t, int line, int column);       /* the cursor there (from 1; column 0 or 1: the line's start), shown */
 const char *c_textview_get(const CTextView *t, size_t *n);       /* the whole text (until the next change) */
 void c_textview_named(CTextView *t, const char *name);           /* the colours for a file of this name */
 
@@ -1089,6 +1091,7 @@ void c_term_sent(CTerm *t, int n);
 int c_term_lines(CTerm *t);                             /* lines of text so far (leaves nano's screen) ... */
 int c_term_line(CTerm *t, int line, char *out, int max);   /* ... and one of them */
 int c_term_start(CTerm *t, const char *path, const char *const *argv, int argc);   /* -> pid, < 0 = no */
+int c_term_start_in(CTerm *t, const char *folder, const char *path, const char *const *argv, int argc);   /* the same, working in that folder */
 int c_term_run(CTerm *t, int *changed);                 /* 1 = it runs; changed: draw again */
 int c_term_code(CTerm *t);                              /* how it ended (0 = fine) */
 void c_term_stop(CTerm *t);

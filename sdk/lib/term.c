@@ -741,6 +741,10 @@ int c_term_raw(int fd) {
 }
 
 int c_term_start(CTerm *t, const char *path, const char *const *argv, int argc) {
+    return c_term_start_in(t, "/documents", path, argv, argc);
+}
+
+int c_term_start_in(CTerm *t, const char *folder, const char *path, const char *const *argv, int argc) {
     int in[2], out[2];
     CSpawn s;
     c_term_stop(t);
@@ -757,7 +761,7 @@ int c_term_start(CTerm *t, const char *path, const char *const *argv, int argc) 
     s.argc = argc;
     s.fd_in = in[0];
     s.fd_out = s.fd_err = out[1];
-    s.cwd = "/documents";
+    s.cwd = folder;
     t->pid = c_spawn_ex(&s);
     close(in[0]);
     close(out[1]);

@@ -72,6 +72,7 @@ static int ent_cmp(const void *a, const void *b) {
     const Entry *x = a, *y = b;
     return c_name_order(x->dir, x->name, y->dir, y->name);
 }
+static int folders_only;               /* c_folder_dialog: a folder is chosen, files are only shown */
 static void read_dir(const char *dir, const char *types) {
     DIR *d = opendir(dir);
     struct dirent *de;
@@ -88,7 +89,7 @@ static void read_dir(const char *dir, const char *types) {
         snprintf(p, sizeof(p), "%s/%s", strcmp(dir, "/") ? dir : "", de->d_name);
         e->dir = stat(p, &st) == 0 && S_ISDIR(st.st_mode);
         e->size = e->dir ? 0 : (long)st.st_size;
-        e->ok = e->dir || type_ok(e->name, types);
+        e->ok = e->dir || (!folders_only && type_ok(e->name, types));
         ent_n++;
     }
     closedir(d);
@@ -240,12 +241,13 @@ static int name_field(Dialog *g, int lx, int bx, int by) {
 
 /* the bottom bar as usual: Open or Save, Cancel, the name or the kinds of files. -> 1 = Open / Save asked for */
 static int bar_normal(Dialog *g, int lx, int bx, int by, int *chosen_row) {
-    int ok_clicked = 0, can = g->save ? g->name[0] != 0 : (g->sel >= 0 && !ents[g->sel].dir);
+    int ok_clicked = 0, can = g->save ? g->name[0] != 0 : folders_only ? 1 : (g->sel >= 0 && !ents[g->sel].dir);
     bx -= 96;
-    if (c_button(&g->w, &g->ui, bx, by, 96, C_BUTTON_H, g->save ? "Save" : "Open", can ? 1 : 0) && can) ok_clicked = 1;
+    if (c_button(&g->w, &g->ui, bx, by, 96, C_BUTTON_H, g->save ? "Save" : folders_only ? "Choose" : "Open", can ? 1 : 0) && can) ok_clicked = 1;
     bx -= 96 + 8;
     if (c_button(&g->w, &g->ui, bx, by, 96, C_BUTTON_H, "Cancel", 0)) g->result = 0;
     if (g->save) { if (name_field(g, lx, bx, by)) ok_clicked = 1; }
+    else if (folders_only) c_text(&g->w, lx + 16, by + 6, c_tr("Choose a folder"), C_FONT_NORMAL, c_theme.text_dim);
     else if (g->types && *g->types) {
         char t[96];
         snprintf(t, sizeof(t), c_tr("Files: %s"), g->types);
@@ -291,6 +293,11 @@ static void take(Dialog *g) {
             if ((int)strlen(p) >= g->max) c_notify("That name is too long");
             else { snprintf(g->out, (size_t)g->max, "%s", p); if (exists(p)) g->confirm = 1; else g->result = 1; }
         }
+    } else if (folders_only) {                      /* the folder chosen in the list, else the one shown */
+        if (g->sel >= 0 && ents[g->sel].dir) join(p, sizeof(p), g->dir, ents[g->sel].name);
+        else snprintf(p, sizeof(p), "%s", g->dir);
+        if ((int)strlen(p) >= g->max) c_notify("That path is too long");
+        else { snprintf(g->out, (size_t)g->max, "%s", p); g->result = 1; }
     } else if (g->sel >= 0) {
         join(p, sizeof(p), g->dir, ents[g->sel].name);
         if ((int)strlen(p) >= g->max) c_notify("That path is too long");
@@ -388,6 +395,13 @@ int c_open_dialog(CWindow *parent, const char *title, const char *types, char *o
 }
 int c_save_dialog(CWindow *parent, const char *title, const char *suggested, char *out, int max) {
     return run_dialog(parent, 1, title, 0, suggested, out, max);
+}
+int c_folder_dialog(CWindow *parent, const char *title, char *out, int max) {
+    int r;
+    folders_only = 1;
+    r = run_dialog(parent, 0, title ? title : "Choose a Folder", 0, 0, out, max);
+    folders_only = 0;
+    return r;
 }
 
 /* --- The password window -------------------------------------------------------------------------
