@@ -4,9 +4,6 @@ A 64-bit operating system for ordinary PCs, written from scratch in C. It has it
 own kernel, its own USB, disk and network drivers, its own windows and its own apps.
 It starts from a USB stick and can install itself onto an SSD.
 
-**Looking for something smaller?** [Colibri Lite](https://github.com/Toobad269/colibri-lite) is its text-only sister
-for the Raspberry Pi 5 and weak PCs, open source (MIT).
-
 ![The Colibri desktop](docs/bilder/schreibtisch.png)
 
 > [!WARNING]
@@ -19,6 +16,9 @@ for the Raspberry Pi 5 and weak PCs, open source (MIT).
 **This is a hobby project.** It has been tested in the QEMU emulator and on very few
 real PCs. Do not trust it with files you have no copy of. The installer writes to your
 drives; "Replace ..." erases what is named there.
+
+**Looking for something smaller?** [Colibri Lite](https://github.com/Toobad269/colibri-lite) is its text-only sister
+for the Raspberry Pi 5 and weak PCs, open source (MIT).
 
 ## What it can do
 
