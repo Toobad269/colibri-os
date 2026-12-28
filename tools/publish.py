@@ -22,14 +22,10 @@ the branch says where. The README of the main page lists them by their "group".
 Before anything is sent, every file of the source and of the downloads is searched
 for the private words of this computer (name and address from git, home folder).
 One hit stops it.
-
-The page also holds the source of Colibri Lite in a folder, and the page of Colibri Lite this one
-(tools/both.py).
 """
 import io, json, pathlib, re, shutil, subprocess, sys, tarfile, zipfile
 
 from release import EXTRA, release_notes
-import both
 import hashlib
 import signing
 
@@ -258,7 +254,6 @@ def main():
     with tarfile.open(fileobj=io.BytesIO(source)) as t:
         t.extractall(copy)
     fill_readme(copy, repo, v, pkgs)
-    print("with Colibri Lite", both.put_in(copy, REPO, user["login"]), "in its folder")
     as_public(copy, user)
     out("git", "add", "-A", "-f", ".", cwd=copy)
     if not new and out("git", "tag", "-l", tag, cwd=copy):     # (this version's source is out already: stopped later last time)
@@ -279,7 +274,6 @@ def main():
     print(f"version {v} is public: https://github.com/{repo}")
     put_stick(v, repo, user, downloads)
     put_packages(v, repo, user, pkgs)
-    both.update(both.SISTER[REPO], user)                 # this version into the folder of the other repository
 
 
 if __name__ == "__main__":

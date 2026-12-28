@@ -4,6 +4,9 @@ A 64-bit operating system for ordinary PCs, written from scratch in C. It has it
 own kernel, its own USB, disk and network drivers, its own windows and its own apps.
 It starts from a USB stick and can install itself onto an SSD.
 
+**Looking for something smaller?** [Colibri Lite](https://github.com/Toobad269/colibri-lite) is its text-only sister
+for the Raspberry Pi 5 and weak PCs, open source (MIT).
+
 ![The Colibri desktop](docs/bilder/schreibtisch.png)
 
 > [!WARNING]
@@ -224,12 +227,6 @@ OpenBSD's Wi-Fi driver, Firefox, Java, Python, Nvidia's driver) in `output/sbom.
 [OSV.dev](https://osv.dev) about the Debian packages (only their names and versions go out) and names the
 pages to look at for the others. A hole nobody has published yet is in no list: what helps there is code
 from others that is maintained, updating quickly, and programs that can do as little as possible.
-
-## Colibri Lite
-
-The folder [colibri-lite](colibri-lite) holds the complete source of the smaller sister:
-[Colibri Lite](https://github.com/Toobad269/colibri-lite), a text-only system for the Raspberry Pi 5 and
-weak PCs. It is made there; this is a copy. It has its own licence (MIT, see `colibri-lite/LICENSE`).
 
 ## Licences
 
