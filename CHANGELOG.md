@@ -14,6 +14,21 @@ Die fertigen Stick-Inhalte liegen als ZIP bei den GitHub-Releases
 Die genaue Nummer steht beim Hochfahren, in Einstellungen → General,
 im Terminal (`version`) und in der Notfall-Konsole.
 
+## 0.9.10.0 — 28.12.2026
+
+- **Vollbild sagt Bescheid**: Füllt ein Programm den ganzen Bildschirm, steht oben 5 Sekunden „Vollbild aktiv – F11 zum Beenden“. Das malt der Kernel über alles, kein Programm kann es verhindern oder übermalen. War niemand am PC, kommt es bei der ersten Bewegung noch einmal
+- **F11 beendet Vollbild immer**, und das Programm darf es sich nicht sofort zurückholen: erst nach einem Klick oder einer Taste in seinem Fenster. Umschalt+F11 geht jetzt an die App
+- **Lücke geschlossen: PC ohne Passwort**. Bisher durfte dort jedes Programm das System ändern und sogar selbst das erste Passwort setzen. Jetzt fragt Colibri im eigenen Fenster nach („Ohne Passwort erlauben“ oder gleich ein Passwort wählen); Enter allein erlaubt nichts
+- **Das Geheimzeichen siehst du, bevor es zählt**: einmal von selbst nach der Einrichtung oder dem Update, später unter Einstellungen, Sicherheit. Bildschirmaufnahmen halten an, solange das Passwortfenster offen ist
+- **Lücke geschlossen: Notkonsole nach einem Absturz**. Wer davorstand, konnte dort ohne Passwort das WLAN-Passwort, private SSH-Schlüssel und alle persönlichen Dateien lesen. Passwörter und Schlüssel zeigt sie jetzt nie, persönliche Dateien nur mit Passwort, und was jemand mit Passwort angesehen hat, ist beim nächsten Öffnen weg
+- Behoben: Kurz nach dem Start konnte einen Moment lang ein verschwommener Kasten oben links stehen (die Tempomessung fürs Glas)
+- Behoben: Eine neue Zeitzone und die Sommerzeit gelten für alle Programme sofort, nicht erst nach einem Neustart
+- Behoben: Dateien mit Namen, die sich nicht speichern lassen, konnten das Speichern ganz blockieren. Solche Namen werden jetzt gleich abgelehnt
+- Behoben: Wird das Laufwerk kurz abgezogen, gehen Verschieben und Löschen nicht mehr verloren. Steckt derselbe Stick wieder, wird weiter gespeichert, auf einen fremden nie
+- Behoben: Der Wächter gegen Hänger half nur beim ersten Mal, jetzt jedes Mal
+- Virtual Bird 1.3: alle Texte auf Deutsch, und „Ausführen“ bei einer pom.xml startet nicht mehr das Falsche
+
+
 ## 0.9.9.9 — 28.12.2026
 
 - **Fenster des Systems erkennt man jetzt am Siegel:** oben rechts in der Titelleiste steht ein grüner Haken und

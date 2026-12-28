@@ -460,3 +460,17 @@ Big files, files over SSH, the internet for Linux programs, and a more even look
   sees the password. The window says which program asks and shows your PC's secret sign (two animals and a picture),
   which no program can read. If the sign is missing, the window is fake. The Installer and Settings use the same
   window; `sudo` in the Terminal still asks there.
+
+## 0.9.10.0
+
+- **Full screen says so**: when a program covers the whole screen, "Full screen is on -- F11 ends it" stands at the top for 5 seconds. The kernel draws it above everything; no program can stop or cover it. Nobody at the PC? It comes once more with the first movement
+- **F11 always ends full screen**, and the program cannot take it right back: only after a click or a key in its window. Shift+F11 now goes to the app
+- **Security: a PC without a password**. There, every program was allowed to change the system, and could even set the first password itself. Colibri now asks in its own window ("Allow Without Password", or choose a password right there); Enter alone allows nothing. PCs with a password were not affected
+- **You see the secret sign before it matters**: once by itself after the setup or the update, later in Settings, Security. Screen recordings pause while the password window is open
+- **Security: the emergency console after a crash**. Whoever stood in front of the PC could read the WiFi password, secret SSH keys and everyone's files there without a password. Passwords and keys are never shown now, personal files only with the password, and what was shown with the password is gone at the next visit
+- Fixed: shortly after the start, a blurred box could stand in the top left corner for a moment (the speed test of the glass look)
+- Fixed: a new time zone and summer time count for all programs at once, not only after a restart
+- Fixed: files with names that cannot be saved could block all saving. Such names are refused right away now
+- Fixed: when the drive is unplugged for a moment, moves and deletes are no longer lost. Once the same stick is back, saving goes on; never to another one
+- Fixed: the watchdog against hangs helped only the first time, now every time
+- Virtual Bird 1.3: every text in German, and Run on a pom.xml no longer starts the wrong thing

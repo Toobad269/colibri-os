@@ -195,8 +195,6 @@ int sound_busy(void) {
     return 0;
 }
 
-/* The next frames for the card: stereo, 48000 a second. lead: what the card still has
-   from before (for the programs' "delay"). */
 /* Programs may send as much sound at once as they like: it must never crackle. Added up it can go past the
    loudest a sample can be; cut off there, that crackles (several test sounds in a row did). So a limiter, as
    every system has one: when the sum gets too loud, the whole mix is turned down at once (within a few
@@ -214,6 +212,8 @@ static i16 soft_top(i32 v) {                    /* above LIMIT_AT: bent towards 
     return (i16)(v < 0 ? -y : y);
 }
 
+/* The next frames for the card: stereo, 48000 a second. lead: what the card still has
+   from before (for the programs' "delay"). */
 void sound_mix(i16 *out, u32 frames, u32 lead) {
     static i32 sum[2 * 1024];
     int vol = snd_volume < 0 ? 50 : snd_volume;

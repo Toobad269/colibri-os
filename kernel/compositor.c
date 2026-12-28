@@ -109,6 +109,8 @@ static int fs_window(void);
 static int fs_panel_dy(Window *w);
 static int fs_title_y(void);
 static void draw_fs_title(void);
+static void draw_fs_note(void);
+static void fs_used(int pid);
 
 /* Window kinds: frameless shell windows (desktop, taskbar) sit in their own layers */
 #define FRAMELESS (WINDOW_BACKGROUND | WINDOW_PANEL | WINDOW_OVERLAY)
@@ -1188,6 +1190,12 @@ int windows_list(CWindowInfo *list, int max) {
     return n;
 }
 
+/* the password window (with the secret sign) is, or was a moment ago, on the screen: no program gets a picture */
+static u64 ask_shown;                           /* ticks; it fades out for a moment */
+int compositor_ask_visible(void) { return ask_window() >= 0 || (ask_shown && ticks - ask_shown < 1000); }
+/* the desktop is there and nothing covers it: the secret sign can be shown (ask.c) */
+int compositor_desktop_free(void) { return !setup_mode && !locked && !game_pid && has_panels() && fs_window() < 0; }
+
 /* the program that waits for the password was clicked: here is what it waits for */
 void compositor_ask_front(void) {
     if (ask_window() >= 0) window_action(ask_window(), WA_ACTIVATE);
@@ -2254,6 +2262,7 @@ static void compose(void) {
         for (i = 0; i < MAX_GHOSTS; i++)                        /* closed windows fading out */
             if (ghosts[i].used && layer(&ghosts[i]) == k) draw_animated(&ghosts[i], ghosts[i].was_active);
     }
+    draw_fs_note();                                             /* "Full screen is on": no program can cover it */
     draw_dnd();                                                 /* something carried from one program to another */
     draw_force_quit();
     draw_light();
@@ -2425,7 +2434,54 @@ static void draw_fs_title(void) {
     gfx_text((screen_w - tw) / 2, Y + 11, windows[id].title, FONT_BOLD, text_color());
 }
 
-static void fullscreen_set(int id, int on) { fullscreen_turn(id, on, 0); }
+/* The person switches it (green button, F11, Esc). Off: the program may not take the screen right back -- not
+   before the person clicks or types in it again */
+static int fs_left_pid;
+static u64 fs_left_at;
+static void fullscreen_set(int id, int on) {
+    if (!on) { fs_left_pid = windows[id].pid; fs_left_at = time_ms(); }
+    fullscreen_turn(id, on, 0);
+}
+static void fs_used(int pid) { if (pid == fs_left_pid && time_ms() - fs_left_at > 800) fs_left_pid = 0; }
+
+/* The notice: whenever a window begins to cover the screen, the kernel says so on top of everything, and how to
+   get out. A program that paints a false desktop or password window cannot keep it away. Nobody touched the
+   mouse or a key while it showed (away from the PC?): it comes once more with the first touch. */
+#define FS_NOTE_MS 5000
+#define FS_NOTE_SLIDE 220
+#define FS_NOTE_H 44
+#define FS_NOTE_Y 22
+static u64 fs_note_at;                          /* since when (0 = none) */
+static int fs_note_seen, fs_note_on;            /* on: it is on the screen right now */
+static const char *fs_note_text(void) { return tr("Full screen is on -- F11 ends it"); }
+static int fs_note_w(void) { return text_width(fs_note_text(), FONT_BOLD) + 48; }
+static void fs_note_dirty(void) { mark_over((screen_w - fs_note_w()) / 2 - 30, 0, fs_note_w() + 60, FS_NOTE_Y + FS_NOTE_H + 40); }
+static void fs_touched(void) {
+    if (!fs_note_at || fs_note_seen) return;
+    if (time_ms() - fs_note_at >= FS_NOTE_MS) fs_note_at = time_ms();
+    fs_note_seen = 1;
+}
+/* every loop; 1 = it moves */
+static int fs_note_step(void) {
+    u64 t = time_ms() - fs_note_at;
+    int on = fs_note_at && t < FS_NOTE_MS, moving = on && (t < FS_NOTE_SLIDE + 40 || t > FS_NOTE_MS - FS_NOTE_SLIDE);
+    if (on != fs_note_on || moving) fs_note_dirty();
+    fs_note_on = on;
+    return moving;
+}
+static void draw_fs_note(void) {
+    int t, in, w, x, y;
+    if (!fs_note_on || fs_window() < 0) return;
+    t = (int)(time_ms() - fs_note_at);
+    in = t < FS_NOTE_SLIDE ? t * 256 / FS_NOTE_SLIDE : t > FS_NOTE_MS - FS_NOTE_SLIDE ? (FS_NOTE_MS - t) * 256 / FS_NOTE_SLIDE : 256;
+    if (in < 0) in = 0;
+    w = fs_note_w();
+    x = (screen_w - w) / 2;
+    y = FS_NOTE_Y - (FS_NOTE_Y + FS_NOTE_H + 12) * (256 - ease_out(in)) / 256;
+    gfx_round_rect(x, y, w, FS_NOTE_H, FS_NOTE_H / 2, RGB(24, 26, 32));     /* its own colours: seen on any picture */
+    gfx_round_outline(x, y, w, FS_NOTE_H, FS_NOTE_H / 2, RGB(120, 124, 136));
+    gfx_text(x + 24, y + (FS_NOTE_H - font_height(FONT_BOLD)) / 2, fs_note_text(), FONT_BOLD, RGB(255, 255, 255));
+}
 /* asked: the program wants it (also without WINDOW_RESIZABLE); Esc then goes to it */
 static void fullscreen_turn(int id, int on, int asked) {
     Window *w = &windows[id];
@@ -2453,6 +2509,7 @@ static void fullscreen_turn(int id, int on, int asked) {
 
 int window_fullscreen_ask(int pid, int id, int on) {
     if (id < 0 || id >= MAX_WINDOWS || !windows[id].used || windows[id].pid != pid || is_frameless(&windows[id])) return -C_EINVAL;
+    if (on && !windows[id].fullscreen && pid == fs_left_pid) return -C_EAGAIN;      /* the person just ended it */
     fullscreen_turn(id, on, 1);
     return 0;
 }
@@ -2498,14 +2555,16 @@ static void dock_step(void) {
 /* every loop: slide the menu bar / title bar and the dock in or out */
 static void fs_step(void) {
     static int was = -1;
-    int id = fs_window(), dock_y = screen_h, over, want_top, want_dock, step, i;
+    int id = fs_window(), dock_y = screen_h, over, want_top, want_dock, step, i, slides;
     u64 now = time_ms();
     if (id != was) {                                    /* full screen began or ended (or another window came in front) */
         if (id >= 0 || was >= 0) mark_all_dirty();
         was = id;
         fs_top = fs_dock = fs_hover = fs_peek = 0;
+        fs_note_at = id >= 0 ? now : 0;
+        fs_note_seen = 0;
     }
-    fs_moving = 0;
+    fs_moving = fs_note_step();
     if (id < 0) { fs_last = 0; return; }
     for (i = 0; i < MAX_WINDOWS; i++)
         if (windows[i].used && fs_panel_kind(&windows[i]) == 2 && windows[i].y + windows[i].glass_top < dock_y)
@@ -2534,8 +2593,9 @@ static void fs_step(void) {
         mark_dirty(0, dock_y - 40, screen_w, screen_h - dock_y + 40);
     }
     quiet_dirty = 0;
-    fs_moving = fs_top != (want_top ? 256 : 0) || fs_dock != (want_dock ? 256 : 0);
-    if (!fs_moving) fs_last = 0;
+    slides = fs_top != (want_top ? 256 : 0) || fs_dock != (want_dock ? 256 : 0);
+    if (!slides) fs_last = 0;
+    fs_moving |= slides;
 }
 
 /* a click on the slid-in title bar of a full-screen window (1 = it was there) */
@@ -2631,6 +2691,7 @@ static void mouse_down(void) {
             return;
         }
         press_win = id;
+        fs_used(windows[id].pid);
         send_to_window(id, EV_MOUSE_DOWN, lx, ly - TITLE_H);
     }
 }
@@ -2709,6 +2770,7 @@ static void mouse_moved(int old_x, int old_y) {
     }
     pointer_shape_now();
     id = window_at(mx, my);
+    if (mx != old_x || my != old_y) fs_touched();
     if (fs_window() >= 0) {                                     /* the slid-in title bar's buttons light up */
         int h = fs_top == 256 && my >= BAR_H + 6 && my < BAR_H + 32 && mx >= 10 && mx < 10 + 3 * 22;
         if (h != fs_hover) { fs_hover = h; mark_over(0, BAR_H, 100, TITLE_H); }
@@ -2748,6 +2810,7 @@ static void mouse_moved(int old_x, int old_y) {
 static void key_to_window(InputEvent *e, int type);
 static void handle_key(InputEvent *e) {
     int id;
+    fs_touched();
     if (!key_seen) {
         key_seen = 1;
         mark_over((screen_w - HELP_W) / 2 - 40, screen_h - HELP_H - 64, HELP_W + 80, HELP_H + 64);
@@ -2796,7 +2859,8 @@ static void handle_key(InputEvent *e) {
         return;
     }
     if (e->key == K_ESC && fs_peek) { fs_peek = 0; return; }
-    if (!setup_mode && key_focus < 0 && (e->key == K_F11 || (e->key == K_ESC && fs_window() >= 0 && !windows[fs_window()].fs_asked))) {
+    if (e->key == K_F11 && !e->shift && fs_window() >= 0) { fullscreen_set(fs_window(), 0); return; }   /* always, whatever is open: the notice says so */
+    if (!setup_mode && key_focus < 0 && ((e->key == K_F11 && !e->shift) || (e->key == K_ESC && fs_window() >= 0 && !windows[fs_window()].fs_asked))) {
         id = topmost();                                 /* F11: full screen on/off; Esc: off */
         if (id >= 0 && (windows[id].fullscreen || (windows[id].flags & WINDOW_RESIZABLE))) {
             fullscreen_set(id, !windows[id].fullscreen);
@@ -2818,6 +2882,7 @@ static void key_to_window(InputEvent *e, int type) {
     int id = key_window();
     if (id >= 0) {
         CEvent c;
+        if (type == EV_KEY) fs_used(windows[id].pid);
         memset(&c, 0, sizeof(c));
         c.type = type;
         c.window = id;
@@ -2942,6 +3007,7 @@ static void clock_step(void) {
     rtc_read(&t);
     if (t.minute != clock_last_minute) {           /* (the taskbar draws its own clock) */
         clock_last_minute = t.minute;
+        wall_clock_again(0);
         mark_dirty(screen_w - 300, 0, 300, BAR_H);
         if (locked) mark_dirty(0, 0, screen_w, screen_h / 2);
     }
@@ -3040,12 +3106,12 @@ void compositor_loop(void) {
         lp_at = time_ns();
         input_round(ax, ay, &moved);
         game_check();
+        glass_retest();                                 /* (before the redraw: its trial picture must never be seen) */
         if (redraw_all_wanted) {
             redraw_all_wanted = 0;
             gfx_clip(0, 0, 0, 0);
             mark_dirty(0, 0, screen_w, screen_h);
         }
-        glass_retest();
         if (input_f8_held_ms() >= 5000) {               /* F8 held: emergency console */
             rescue_console(0);
             mark_dirty(0, 0, screen_w, screen_h);
@@ -3089,6 +3155,7 @@ void compositor_loop(void) {
         anim_step();
         if (windows_changed) taskbar_tell();
         fs_step();
+        if (ask_window() >= 0) ask_shown = ticks;
         dock_step();
         frame_wait = power_frame_wait();
         lp_mark(LP_ANIM);

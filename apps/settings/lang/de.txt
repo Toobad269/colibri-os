@@ -620,3 +620,9 @@ Change the users
 = Benutzer ändern
 It needs the password of someone who may use sudo.
 = Dafür brauchst du das Passwort von jemandem mit sudo-Recht.
+This PC has no password. Colibri asks you before anything is changed.
+= Dieser PC hat kein Passwort. Colibri fragt dich, bevor etwas geändert wird.
+Secret sign of the password window
+= Geheimzeichen im Passwortfenster
+Show ›
+= Zeigen ›

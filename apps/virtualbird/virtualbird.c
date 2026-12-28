@@ -37,7 +37,7 @@ static int problem_n, problem_scroll, plugin_scroll;
 
 static char message[200];
 static unsigned long long message_until, tree_read_at;
-static int ask_close = -1, ask_quit, again;
+static int ask_close = -1, ask_quit;
 static int want_folder, want_file, want_new;
 
 enum { PANEL_OUTPUT, PANEL_PROBLEMS, PANEL_PLUGINS };
@@ -121,10 +121,10 @@ static const Plugin *who_does(int what, const Plugin **lang) {
     const Plugin *proj = plugin_for_project(folder);
     *lang = cur >= 0 ? plugin_for_file(tabs[cur].path) : 0;
     /* a project (pom.xml ...) builds and tests as a whole, and runs its own kind of files;
-       another file in it (a Python script in a Maven project) runs with its own language */
-    if (proj && proj->how[what][0] && (what != DO_RUN || cur < 0 || !*lang || plugin_runs(proj, tabs[cur].path))) return proj;
+       another file in it (a Python script in a Maven project) runs with its own language, and one of no kind
+       at all (pom.xml itself) does not run */
+    if (proj && proj->how[what][0] && (what != DO_RUN || cur < 0 || !proj->files[0] || plugin_runs(proj, tabs[cur].path))) return proj;
     if (*lang && (*lang)->how[what][0]) return *lang;
-    if (proj && proj->how[what][0]) return proj;
     return 0;
 }
 
@@ -277,11 +277,11 @@ static void draw_tabs(int x, int y, int w) {
 }
 
 static void draw_empty(int x, int y, int w, int h) {
-    const char *t1 = folder[0] ? "Open a file on the left" : "Open a folder to begin";
-    const char *t2 = folder[0] ? "or make a new one with New File." : "Your project's files show on the left; Run, Build and Test come from plugins.";
+    const char *t1 = c_tr(folder[0] ? "Open a file on the left" : "Open a folder to begin");
+    const char *t2 = c_tr(folder[0] ? "or make a new one with New File." : "Your project's files show on the left; Run, Build and Test come from plugins.");
     c_fill(&win, x, y, w, h, c_theme.background);
-    c_text(&win, x + (w - c_text_width(c_tr(t1), C_FONT_LARGE)) / 2, y + h / 2 - 40, t1, C_FONT_LARGE, c_theme.text);
-    c_text(&win, x + (w - c_text_width(c_tr(t2), C_FONT_NORMAL)) / 2, y + h / 2 - 6, t2, C_FONT_NORMAL, c_theme.text_dim);
+    c_text(&win, x + (w - c_text_width(t1, C_FONT_LARGE)) / 2, y + h / 2 - 40, t1, C_FONT_LARGE, c_theme.text);
+    c_text(&win, x + (w - c_text_width(t2, C_FONT_NORMAL)) / 2, y + h / 2 - 6, t2, C_FONT_NORMAL, c_theme.text_dim);
     if (!folder[0]) {
         int bw = c_button_width("Open Folder", 130);
         if (c_button(&win, &ui, x + (w - bw) / 2, y + h / 2 + 24, bw, C_BUTTON_H, "Open Folder", 1)) want_folder = 1;
@@ -335,7 +335,7 @@ static void draw_plugins(int x, int y, int w, int h) {
         }
         if (p->own) snprintf(t + strlen(t), sizeof(t) - strlen(t), " \xc2\xb7 %s", c_tr("your own"));
         c_text(&win, x + 16 + c_text_width(p->name, C_FONT_BOLD) + 12, ry + 1, t, small_font(), c_theme.text_dim);
-        c_text(&win, x + 16, ry + 20, p->about, C_FONT_NORMAL, c_theme.text_dim);
+        c_text(&win, x + 16, ry + 20, c_tr(p->about), C_FONT_NORMAL, c_theme.text_dim);
     }
     c_clip(&win, 0, 0, 0, 0);
 }
@@ -429,7 +429,7 @@ static void draw(void) {
 
 /* --- Orders: menu bar and keys ------------------------------------------------------- */
 enum { O_NEW = 1, O_OPEN, O_FOLDER, O_SAVE, O_SAVE_ALL, O_CLOSE, O_RUN, O_BUILD, O_TEST, O_CLEAN, O_STOP,
-       O_PROBLEMS, O_PLUGINS, O_TERMINAL, O_FIND };
+       O_PROBLEMS, O_PLUGINS, O_TERMINAL };
 static const CMenuItem menu_items[] = {
     {"File", "New File...", "Ctrl+N", O_NEW}, {"File", "Open File...", "Ctrl+O", O_OPEN}, {"File", "Open Folder...", "", O_FOLDER},
     {"File", "-", "", 0}, {"File", "Save", "Ctrl+S", O_SAVE}, {"File", "Save All", "", O_SAVE_ALL}, {"File", "Close Tab", "Ctrl+W", O_CLOSE},
@@ -529,7 +529,7 @@ int main(int argc, char **argv) {
         if (folder[0] && !running && c_millis() - tree_read_at > 3000) { tree_reload(); tree_read_at = c_millis(); }   /* others' changes */
         draw();
         c_ui_end(&ui);
-        if (clicked || again) { again = 0; draw(); c_ui_end(&ui); }    /* show at once what the click did */
+        if (clicked) { draw(); c_ui_end(&ui); }    /* show at once what the click did */
         c_present_changes(&win);
         if (want_folder || want_file || want_new) {                    /* the system's windows, after drawing */
             char p[320];

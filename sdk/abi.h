@@ -58,6 +58,7 @@
 #define C_ENOTDIR   20
 #define C_EISDIR    21
 #define C_EINVAL    22
+#define C_EILSEQ    84      /* a file name that is not valid text (UTF-8) or too long: it could not be saved */
 #define C_EMFILE    24
 #define C_ENOTTY    25  /* not a terminal */
 #define C_EPIPE     32  /* nobody reads the pipe any more */
@@ -99,7 +100,7 @@
 #define SYS_WINDOWS         513 /* (&list, max) -> count: all normal windows (for the taskbar) */
 #define SYS_WINDOW_ACTION   514 /* (id, action): WA_* on any window (for the taskbar) */
 #define SYS_REBOOT          515 /* () restart the PC (taskbar, or after sudo) */
-#define SYS_SUDO            516 /* (password, new password) -> 0 ok for 5 min, 1 no password yet, <0 no */
+#define SYS_SUDO            516 /* (password, new password) -> 0 ok for 5 min, 1 no password on this PC (ask with c_sudo_window), <0 no */
 #define SYS_POWEROFF        517 /* () switch the PC off -- needs sudo */
 #define SYS_CRASH           518 /* () crash the whole system on purpose (test) -- needs sudo */
 #define SYS_PREF_GET        519 /* (key, &value, size) -> C_PREF_* type, <0 = not there */
@@ -183,12 +184,16 @@ enum { C_CLIPBOARD_SET, C_CLIPBOARD_GET };      /* GET: -> the whole length, eve
 enum { C_SUDO_ASK_START,        /* (CSudoAsk *: title, text) every program: may I use sudo? */
        C_SUDO_ASK_STATE,        /* (1 = bring its window to the front) -> C_SUDO_ASKING, C_SUDO_YES, C_SUDO_NO */
        C_SUDO_ASK_GET,          /* (CSudoAsk *) only /system/core/password: the question */
-       C_SUDO_ASK_ANSWER };     /* (password, 0 = cancelled) only /system/core/password -> like SYS_SUDO */
+       C_SUDO_ASK_ANSWER,       /* (password, "" = allowed without one, 0 = cancelled) only /system/core/password -> like SYS_SUDO */
+       C_SUDO_ASK_SHOW };       /* only Settings: show the secret sign */
 enum { C_SUDO_ASKING, C_SUDO_YES, C_SUDO_NO };
+enum { C_SUDO_FIRST_HAS,        /* yes: type it */
+       C_SUDO_FIRST_NONE,       /* no: allow it, or choose one */
+       C_SUDO_FIRST_SIGN };     /* nobody asks: the window only shows the secret sign */
 typedef struct {
     char title[128], text[320]; /* what for, in the words of the program that asks */
     char from[128];             /* which program that is (the kernel fills it in) */
-    int first;                  /* there is no password yet: choose one */
+    int first;                  /* C_SUDO_FIRST_...: is there a password? */
     unsigned sign;              /* the PC's secret sign, 0 = none */
 } CSudoAsk;
 
@@ -484,8 +489,8 @@ enum { C_GPU_LIST,              /* -> length of the text: the cards in this PC *
        C_GPU_REPORT,            /* -> length of the text: the driver's report, it only ever grows until the next start */
        C_GPU_STATE,             /* -> C_GPU_IDLE, _WORKING or _OFF */
        C_GPU_NVIDIA_SHOW,       /* sudo: ... and show the picture through the card (stage 3b) */
-       C_GPU_GLASS };           /* sudo, text = a CGpuGlass: the glass helper program (system/gpu-glass) */           /* -> C_GPU_IDLE, _WORKING or _OFF */
-enum { C_GPU_IDLE, C_GPU_WORKING, C_GPU_OFF };
+       C_GPU_GLASS };           /* sudo, text = a CGpuGlass: the glass helper program (drivers/gpu-glass) */
+enum { C_GPU_IDLE, C_GPU_WORKING, C_GPU_OFF };      /* off: it hung or crashed, only a restart of the PC helps */
 
 /* Glass on the graphics card: a helper program draws the frosted glass there. It hands the kernel a piece of
    memory the card can reach (and the processor, cached): the screen is drawn in it from then on, and the last
@@ -506,7 +511,7 @@ typedef struct {
     volatile unsigned int alive;                /* the helper counts while it looks */
     unsigned int reserved;
     int job[24];                                /* x y w h r, rx ry rw rh, ex ey ew eh, sw sh gs lg, pw k tint */
-} CGlassMail;      /* off: it hung or crashed, only a restart of the PC helps */
+} CGlassMail;
 
 /* the line below a bar while a drive is being written (the kernel's work_screen and the setup) */
 #define C_TEXT_KEEP_ON "Please do not switch off the PC or pull out a drive."

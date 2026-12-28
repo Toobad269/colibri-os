@@ -72,10 +72,10 @@ void pw_fingerprint(const u8 salt[16], const char *pw, u8 out[32]) {
     }
 }
 
-/* Is sudo guarded for whoever works now? With no password anywhere there is nothing to protect (one person,
-   no password) -- but a user WITHOUT the sudo right never gets it that way: for them it is always guarded,
+/* Is there a password that opens sudo for whoever works now? None anywhere (one person, no password): the
+   system's window only asks whether it is all right (ask.c) -- but a user WITHOUT the sudo right never gets it that way: for them it is always guarded,
    only the password of a user who may (an administrator typing theirs) opens it. Every "only with sudo"
-   check in the kernel goes through this one place. */
+   check in the kernel goes through process_sudo_now. */
 int sudo_has_password(void) {
     if (users_count() && users_current() >= 0 && !(users_rights(users_current()) & C_RIGHT_SUDO)) return 1;
     return users_sudo_protected();
@@ -161,10 +161,12 @@ int sudo_rescue_check(const char *pw) {
 
 /* SYS_SUDO: password (or 0), new password (or 0).
    0 = this program may now do sudo things for 5 minutes,
-   1 = there is no password yet (give a new one), <0 = no */
-i64 sudo_call(u64 *until, const char *pw, const char *new_pw) {
+   1 = there is no password yet, <0 = no. An account's first password comes only from the system itself (own = 1:
+   the setup, the password window) or from a program the person allowed: else any program could set it. */
+i64 sudo_call(u64 *until, const char *pw, const char *new_pw, int own) {
     if (!sudo_has_password()) {
-        if (!new_pw) return 1;
+        if (!new_pw) return *until > ticks ? 0 : 1;
+        if (!own && *until <= ticks) return -C_EPERM;
         if (strlen(new_pw) < 4) return -C_EINVAL;
         set_password(new_pw);
         *until = ticks + 5 * 60 * 1000;
@@ -179,7 +181,7 @@ i64 sudo_call(u64 *until, const char *pw, const char *new_pw) {
             if ((last_wrong && ticks - last_wrong < 2000) || sudo_wait_seconds()) return -C_EAGAIN;
             if (!users_login_password(me, pw)) { counted_wrong(0); return -C_EPERM; }
             counted_right();
-        }
+        } else if (!own && *until <= ticks) return -C_EPERM;
         if (strlen(new_pw) < 4) return -C_EINVAL;
         set_password(new_pw);
         return 0;

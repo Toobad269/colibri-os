@@ -48,6 +48,17 @@ int main(int argc, char **argv) {
     check("an address of the kernel is refused", ask(C_SUDO_ASK_START, (void *)0x100000) == -C_EFAULT && ask(C_SUDO_ASK_GET, (void *)0x100000) == -C_EFAULT);
     check("nobody asked: no", ask(C_SUDO_ASK_STATE, 0) == C_SUDO_NO);
 
+    check("a program cannot show the sign", ask(C_SUDO_ASK_SHOW, 0) == -C_EPERM);
+    if (c_sudo(0, 0) == 1) {                            /* a PC without a password: nothing is open because of that */
+        char me[40] = "";
+        c_whoami(me, sizeof(me));
+        check("no password: a program cannot set the first one", c_sudo(0, "test1234") == -C_EPERM && c_sudo("test1234", "test1234") == -C_EPERM);
+        check("... nor with the call of the users page", c_user_password(me, "test1234") < 0);
+        check("... nor add an administrator", c_user_add("mallory", "test1234", C_RIGHT_LOGIN | C_RIGHT_SUDO) < 0);
+        check("... nor say yes to itself (the sudo command's call)", c_sudo_ticket(0) != 0 && c_sudo_ticket("") != 0);
+        check("... nor write into the system", open("/system/bin/seal_test", O_WRONLY | O_CREAT, 0644) < 0);
+        check("still no password, still no right", c_sudo(0, 0) == 1);
+    }
     memset(q.title, 'x', sizeof(q.title));              /* no end anywhere */
     memset(q.text, 'y', sizeof(q.text));
     strcpy(q.from, "/apps/settings/Settings.app");      /* a lie */

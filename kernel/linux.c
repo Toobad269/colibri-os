@@ -753,7 +753,7 @@ static i64 lx_mkdirat(u64 a, u64 b) {
     if ((r = at_path((int)a, b, path, sizeof(path))) <= 0) return path_err(r);
     if (node_find(path)) return -C_EEXIST;
     if (path_locked(path)) return -C_EPERM;
-    return node_create(path, 1) ? 0 : -C_ENOENT;
+    return node_create(path, 1) ? 0 : node_create_error(path);
 }
 
 /* unlinkat(dirfd, path, flags) */
@@ -784,7 +784,7 @@ static i64 lx_link(const char *from, const char *to) {
     if (node_find(to)) return -17;                                              /* EEXIST */
     if (path_locked(to)) return -C_EPERM;
     if (!node_ready(n)) return -C_EIO;                                          /* (still on the stick, or read piece by piece) */
-    if (!(t = node_create(to, 0))) return -C_ENOENT;
+    if (!(t = node_create(to, 0))) return node_create_error(to);
     if (n->size && node_write(t, 0, n->data, n->size) < 0) { node_delete(t); return -C_ENOMEM; }
     files_changed(t);
     return 0;

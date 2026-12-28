@@ -286,7 +286,7 @@ static void ask_end(void) {
     CProcess *p = selected();
     message[0] = 0;
     if (!p) return;
-    if (p->system && c_sudo(0, 0) != 0 && c_sudo(0, 0) != 1) asking = ASK_PASSWORD;   /* 0 = allowed now, 1 = no password set */
+    if (p->system && c_sudo(0, 0) != 0) asking = ASK_PASSWORD;
     else asking = ASK_SURE;
 }
 

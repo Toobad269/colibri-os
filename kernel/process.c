@@ -292,7 +292,10 @@ static Process *proc_find(int pid) {
 /* May the running program use sudo now? It typed the password lately -- or there is none to type: the person
    signed in may use sudo and no such user has a password ("nothing to protect", kernel/sudo.c). Every check of
    sudo asks this, so a passwordless administrator is never asked for a password that does not exist. */
-int process_sudo_now(void) { return current && (current->sudo_until > ticks || !sudo_has_password()); }
+/* Also on a PC without a password: a program gets the right only after the person said yes (ask.c), else any
+   program could change the system, or set the first password itself. The setup may, on the first start. */
+static int setup_first_run(void);
+int process_sudo_now(void) { return current && (current->sudo_until > ticks || setup_first_run()); }
 
 /* The kernel's own trust for a program it started itself: sudo for ms (services.c: the packages Colibri brings) */
 void process_allow_sudo(int pid, u64 ms) {
@@ -1434,10 +1437,29 @@ static const char *user_key(int i, char *out, int max) {
     format(out, max, "/users/%s" C_SSH_USER_KEY, users_name(i));
     return out;
 }
-static int path_secret(const char *path) {
+static int secret_listed(const char *path) {             /* passwords and settings: for nobody */
     static const char *const secret[] = {PREFS_FILE, PREFS_BACKUP, USERS_FILE, SIGN_FILE, OLD_KEY_FILE, WIFI_FILE, 0};
-    char key[96];
     for (int i = 0; secret[i]; i++) if (below(path, secret[i])) return 1;
+    return 0;
+}
+/* The emergency console wants to show a file or a folder (it reads them without a program, so nothing else
+   guards them): 1 = yes, 2 = only after the password (a person's own files), 0 = never (passwords, secret keys) */
+int console_may_show(const char *path) {
+    char full[256], key[96];
+    Node *n = node_find(path);
+    if (!n) return 1;                                   /* (not there) */
+    if (n == fs_root) return 1;
+    if (fat_node_path(n, full, sizeof(full)) < 0) return 0;     /* its real path: "/apps/../system/x" is no way around */
+    if (secret_listed(full) || lower_eq_n(full, C_SSH_KEY_FILE, sizeof(C_SSH_KEY_FILE) - 1)) return 0;
+    for (int i = 0; i < users_count(); i++) {
+        int l = (int)strlen(user_key(i, key, sizeof(key)));
+        if (lower_eq_n(full, key, l) && strcmp(full + l, ".pub")) return 0;
+    }
+    return path_system(full) ? 1 : 2;
+}
+static int path_secret(const char *path) {
+    char key[96];
+    if (secret_listed(path)) return 1;
     if (lower_eq_n(path, C_SSH_KEY_FILE, sizeof(C_SSH_KEY_FILE) - 1)) return !ssh_is_service(current->pid);
     for (int i = 0; i < users_count(); i++) {
         int l = (int)strlen(user_key(i, key, sizeof(key)));
@@ -1500,7 +1522,7 @@ static i64 file_open(const char *path, int flags) {
     if (path_secret(path)) return -C_EACCES;
     if (((flags & 3) != C_O_RDONLY || (flags & (C_O_CREAT | C_O_TRUNC))) && path_locked(path)) return -C_EPERM;
     node = node_find(path);
-    if (!node && (flags & C_O_CREAT)) node = node_create(path, 0);
+    if (!node && (flags & C_O_CREAT) && !(node = node_create(path, 0))) return node_create_error(path);
     if (!node) return -C_ENOENT;
     if ((flags & C_O_DIRECTORY) && !node->is_dir) return -C_ENOTDIR;
     if (node->is_dir && (flags & 3) != C_O_RDONLY) return -C_EISDIR;
@@ -1625,7 +1647,7 @@ static i64 sys_mkdir(u64 a) {
     if ((fp_r = fetch_path(a, path, sizeof(path))) <= 0) return fp_r < 0 ? -C_EACCES : -C_EFAULT;
     if (node_find(path)) return -C_EEXIST;
     if (path_locked(path)) return -C_EPERM;
-    return node_create(path, 1) ? 0 : -C_ENOENT;
+    return node_create(path, 1) ? 0 : node_create_error(path);
 }
 
 /* unlink(path) */
@@ -1656,7 +1678,7 @@ static int clock_fast(u64 nr, u64 a, u64 dst) {
         if (a != 0 && a != 1 && a != 4 && a != 5 && a != 6 && a != 7) return 0;   /* (REALTIME, MONOTONIC, _RAW, _COARSE x2, BOOTTIME) */
         if (!user_ok(dst, 16)) return 0;
         ns = time_ns();
-        if (a == 0 || a == 5) { if (!wall_minus_mono_ns) return 0; ns += (u64)wall_minus_mono_ns; }
+        if (a == 0 || a == 5) { i64 wall = wall_minus_mono_ns; if (!wall) return 0; ns += (u64)wall; }
         ((u64 *)dst)[0] = ns / 1000000000ull;
         ((u64 *)dst)[1] = ns % 1000000000ull;
         return 1;
@@ -1673,6 +1695,7 @@ static int clock_fast(u64 nr, u64 a, u64 dst) {
 
 /* The date from the PC clock (local time), in seconds since 1970 -- and the date for clock_fast and unix_now:
    whole seconds from the PC clock, kept steady unless it is off by more than 2 s */
+static int wall_exactly;                        /* unix_read: take it as it is now, also when it is only a little off */
 static u64 unix_read(void) {
     Time t;
     u64 s;
@@ -1681,8 +1704,17 @@ static u64 unix_read(void) {
     s = (u64)time_seconds(&t);
     d = (i64)(s * 1000000000ull) - (i64)time_ns();
     had = wall_minus_mono_ns;
-    if (!had || d - had > 2000000000ll || had - d > 2000000000ll) wall_minus_mono_ns = d;
+    if (!had || wall_exactly || d - had > 2000000000ll || had - d > 2000000000ll) wall_minus_mono_ns = d;
     return s;
+}
+
+/* (with the lock) The date for clock_fast and unix_now is read again: each minute (clock_step: summer time, a clock
+   that runs a little wrong) and at once when a setting of the clock changed (prefs.c; then exactly, not within 2 s) */
+void wall_clock_again(int setting_changed) {
+    if (!wall_minus_mono_ns) return;            /* nobody asked for the date yet: the first one reads it */
+    wall_exactly = setting_changed;             /* (never 0 in between: clock_fast reads it without the lock) */
+    unix_read();
+    wall_exactly = 0;
 }
 
 /* now, as the programs' clocks say it (clock_gettime, gettimeofday): files' times must agree with it,
@@ -2155,7 +2187,7 @@ static i64 sys_user_change(u64 nr, u64 a, u64 b, u64 c) {
 static i64 sys_sudo(u64 a, u64 b) {
     char pw[130], npw[130];
     int has_pw = a && fetch_string(a, pw, sizeof(pw)), has_new = b && fetch_string(b, npw, sizeof(npw));
-    i64 ret = sudo_call(&current->sudo_until, has_pw ? pw : 0, has_new ? npw : 0);
+    i64 ret = sudo_call(&current->sudo_until, has_pw ? pw : 0, has_new ? npw : 0, setup_first_run());
     memset(pw, 0, sizeof(pw));
     memset(npw, 0, sizeof(npw));
     return ret;
@@ -2185,6 +2217,8 @@ static i64 sys_sudo_ask(u64 what, u64 a) {
         ret = sudo_ask_get(current->pid, &q);
         if (ret == 0) *(CSudoAsk *)a = q;
         return ret;
+    case C_SUDO_ASK_SHOW:                               /* only Settings: the person wants to see the sign again */
+        return path_starts(current->path, "/apps/settings/") ? sudo_sign_show() : -C_EPERM;
     case C_SUDO_ASK_ANSWER:
         if (a && !fetch_string(a, pw, sizeof(pw))) return -C_EFAULT;
         ret = sudo_ask_answer(current->pid, a ? pw : 0);
@@ -2281,14 +2315,14 @@ static i64 sys_sudo_ticket(u64 a) {
     i64 ret;
     if (!is_sudo && !is_leader) return -C_EPERM;
     if (a == (u64)-1) { if (leader) leader->sudo_ticket = 0; current->sudo_until = 0; return 0; }   /* sudo -k */
-    if (!sudo_has_password()) { current->sudo_until = ticks + 5 * 60 * 1000; return 0; }       /* none set: nothing to protect */
+    if (!sudo_has_password()) return current->sudo_until > ticks ? 0 : 1;     /* none set: the system's window asks (c_sudo_window) */
     if (!a) {
         if (leader && leader->sudo_ticket > ticks) { current->sudo_until = leader->sudo_ticket; return 0; }
         return -C_EPERM;
     }
     if (!fetch_string(a, pw, sizeof(pw))) return -C_EFAULT;
     current->sudo_until = 0;
-    ret = sudo_call(&current->sudo_until, pw, 0);
+    ret = sudo_call(&current->sudo_until, pw, 0, 0);
     memset(pw, 0, sizeof(pw));
     if (ret == 0 && leader) leader->sudo_ticket = current->sudo_until;
     return ret;
@@ -2337,7 +2371,7 @@ static Frame *admin_calls(Frame *f, u64 nr, u64 a, u64 b, u64 c, u64 d) {
         ret = sys_user_change(nr, a, b, c);
         break;
     case SYS_RESET_PC:
-        if (!process_sudo_now()) { ret = -C_EPERM; break; }   /* no password set: nothing to protect */
+        if (!process_sudo_now()) { ret = -C_EPERM; break; }
         klog("%s resets the PC", current->name);
         system_reset();
         break;

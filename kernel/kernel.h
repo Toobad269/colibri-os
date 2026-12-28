@@ -350,6 +350,7 @@ typedef struct {
     int allow_n;                /* else only into these block ranges (Colibri's own part) */
     u64 allow_first[4], allow_last[4];
     int gone;                   /* a stick that was pulled out */
+    int came;                   /* how often it was plugged in (fat.c: is it still the same stick?) */
 } Drive;
 int drive_add(const Drive *d);          /* its number, -1 = list full */
 void drive_gone(const char *kind, int unit);   /* pulled out */
@@ -454,6 +455,7 @@ void rtc_read(Time *t);         /* the PC's own clock, as it is */
 /* The time to show: the PC clock moved into the chosen time zone (prefs
    system.clock_utc, system.tz_minutes, system.tz_dst: 0 none, 1 EU, 2 USA) */
 void clock_read(Time *t);
+void wall_clock_again(int setting_changed);  /* process.c: the programs' date is read again */
 i64 time_seconds(const Time *t);              /* seconds since 1970 */
 u64 unix_now(void);                           /* process.c: now in seconds since 1970, as programs' clocks say (files' times) */
 void seconds_time(i64 s, Time *t);
@@ -535,6 +537,8 @@ void fat_save_log(void);           /* the log onto the stick now (before a risky
 void fat_service(void);            /* from the kernel loop */
 Node *node_find(const char *path);
 Node *node_create(const char *path, int is_dir);
+i64 node_create_error(const char *path);   /* why node_create gave 0: -C_E... */
+int node_move_back(Node *k, const char *to);        /* only in memory: k is at to again (fat.c). 1 = done */
 int node_delete(Node *n);
 /* A whole file at once: folders on the way made, the file made or emptied, data in
    (saved to the stick a moment later). 0 or -C_E... */
@@ -550,15 +554,20 @@ extern u64 acpi_rsdp;
 void acpi_poweroff(void);
 void power_down(int restart);       /* save everything, then switch off or restart (does not come back) */
 void sha256(const u8 *data, u64 n, u8 out[32]);
-i64 sudo_call(u64 *until, const char *pw, const char *new_pw);
+i64 sudo_call(u64 *until, const char *pw, const char *new_pw, int own);
 int sudo_ask_pid(void);                             /* ask.c: the system's password window */
 i64 sudo_ask_start(int pid, const char *path, const CSudoAsk *q);
 i64 sudo_ask_state(int pid);
 i64 sudo_ask_get(int pid, CSudoAsk *out);
 i64 sudo_ask_answer(int pid, const char *pw);
+i64 sudo_sign_show(void);                           /* the secret sign, for the person to learn */
+void sudo_sign_tick(void);
+int compositor_ask_visible(void);
+int compositor_desktop_free(void);
 u64 *process_sudo_until(int pid);                   /* 0 = no such program */
 void compositor_ask_front(void);
 int sudo_has_password(void);
+int console_may_show(const char *path);     /* process.c: 1 = yes, 2 = only after the password, 0 = never */
 extern const char *const personal_files[];   /* reset.c: the person's own files (0 at the end) */
 void ssh_service(void);             /* ssh.c: from the shell keeper */
 int ssh_is_service(int pid);
@@ -631,7 +640,7 @@ int process_start_with(const char *path, const char *arg);
 int process_start_args(const char *path, int argc, const char *const *argv, const void *setup);   /* setup: StartSetup (process.c) or 0 */
 void process_allow_sudo(int pid, u64 ms);         /* only for programs the kernel starts itself */
 int user_string(u64 a, char *dst, int max);       /* a text from the running program: 0 = not readable */
-int process_sudo_now(void);                        /* the running program may use sudo now (typed it, or no password to type) */
+int process_sudo_now(void);                        /* the running program may use sudo now (the person said so) */
 void process_kill(int pid, const char *reason);
 void process_reap(void);
 Frame *schedule(Frame *f);

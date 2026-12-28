@@ -29,7 +29,9 @@ int drive_add(const Drive *d) {
     int i = 0;
     while (i < drives_n && !(drives[i].gone && !strcmp(drives[i].name, d->name) && drives[i].blocks == d->blocks)) i++;
     if (i == MAX_DRIVES) return -1;
+    int came = drives[i].came;
     drives[i] = *d;
+    drives[i].came = came + 1;
     drive_nice_name(drives[i].name, sizeof(drives[i].name));
     klog("Drive %d: %s %s, %lu MB", i, d->kind, drives[i].name, (d->blocks * d->block) >> 20);
     if (i == drives_n) drives_n++;

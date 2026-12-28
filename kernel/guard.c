@@ -733,7 +733,12 @@ int guard_lock_hangs(u64 waiting_since_ms, int holder_core) {
     }
     smp_take_over();                                    /* first: klog and the crash screen need the lock, which now counts as ours */
     klog("Watchdog: %s (core %d)", why, holder_core);
-    return panic_froze(why);
+    int repaired = panic_froze(why);
+    if (repaired) {                                     /* go on, and watch again: the next one gets its 30 s, too */
+        wd_pet_at = time_ms();
+        __atomic_store_n(&once, 0, __ATOMIC_RELEASE);
+    }
+    return repaired;
 }
 
 int guard_tick(Frame *f) {

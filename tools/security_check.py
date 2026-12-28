@@ -12,7 +12,8 @@
 
 A hole that is not published yet is in no database: this finds what is known, so it can be fixed quickly.
 Fixes for Debian's packages come from Debian (a newer version: run the prepare_*.py again)."""
-import glob, json, os, re, sys, urllib.request
+import functools, glob, json, os, re, sys, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from prepare_x11 import debian_version_cmp, DL as DEBIAN_DL      # (the same order Debian uses)
@@ -20,12 +21,13 @@ from prepare_x11 import debian_version_cmp, DL as DEBIAN_DL      # (the same ord
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DL = os.path.join(ROOT, "extern.nosync", "linux-dl")
 OSV = "https://api.osv.dev/v1"
+RELEASE = "Debian:13"               # (OSV.dev's name for the Debian our packages come from)
 
 
 def debian_packages():
     """{(source, version)}: every .deb we use, by its Debian source package"""
     import lzma
-    index = {}
+    index, source_of = {}, {}
     for listname in ("Packages.xz", "Packages-updates.xz", "Packages-security.xz"):
       path = os.path.join(DEBIAN_DL, listname)
       if not os.path.exists(path):
@@ -43,6 +45,7 @@ def debian_packages():
                     ver = m.group(2)
             v = fields.get("Version", "")
             index[(fields["Package"], v.split(":", 1)[-1])] = (src, ver)    # (a file name has no epoch "2:")
+            source_of[fields["Package"]] = src
     found = set()
     skip = {"linux"}                    # (linux-libc-dev: headers only, to build -- Colibri runs no Linux kernel)
     newest = {}                         # (an update leaves the old .deb behind: the newest of each is the one used)
@@ -54,7 +57,8 @@ def debian_packages():
         if name not in newest or debian_version_cmp(ver, newest[name]) > 0:
             newest[name] = ver
     for name, ver in newest.items():
-        part = index.get((name, ver), (name, re.sub(r"\+b\d+$", "", ver)))
+        # (our version is not in the lists any more, a newer one is: exactly then the holes count)
+        part = index.get((name, ver), (source_of.get(name, name), re.sub(r"\+b\d+$", "", ver)))
         if part[0] not in skip:
             found.add(part)
     return sorted(found)
@@ -73,15 +77,20 @@ def get(path):
         return json.loads(r.read())
 
 
+NO_FIX = "not fixed yet"
+
+
 def fixed_in(vuln, source):
+    """the version that fixes it in our Debian (an entry lists every Debian release, the older ones first)"""
     for a in vuln.get("affected", []):
-        if a.get("package", {}).get("name") != source:
+        package = a.get("package", {})
+        if package.get("name") != source or package.get("ecosystem") != RELEASE:
             continue
         for r in a.get("ranges", []):
             for e in r.get("events", []):
                 if "fixed" in e:
                     return e["fixed"]
-    return "not fixed yet"
+    return NO_FIX
 
 
 def main():
@@ -97,7 +106,7 @@ def main():
     holes = []
     for i in range(0, len(debs), 500):
         chunk = debs[i:i + 500]
-        answer = post("/querybatch", {"queries": [{"package": {"name": s, "ecosystem": "Debian:13"}, "version": v} for s, v in chunk]})
+        answer = post("/querybatch", {"queries": [{"package": {"name": s, "ecosystem": RELEASE}, "version": v} for s, v in chunk]})
         for (s, v), res in zip(chunk, answer.get("results", [])):
             for vuln in res.get("vulns", []):
                 holes.append((s, v, vuln["id"]))
@@ -110,22 +119,28 @@ def main():
             by_pkg.setdefault((s, v), []).append(vid)
         print("Debian packages with known security holes: %d packages, %d holes" % (len(by_pkg), len(holes)))
         urgent = []
+        def look(vid):
+            try:
+                return get("/vulns/" + vid)
+            except Exception:
+                return None                 # (counted below)
+        every = sorted({vid for _, _, vid in holes})
+        with ThreadPoolExecutor(8) as pool:
+            entry = dict(zip(every, pool.map(look, every)))
+        failed = sum(1 for e in entry.values() if e is None)
         for (s, v), ids in sorted(by_pkg.items(), key=lambda kv: -len(kv[1])):
-            fixes = set()
-            for vid in ids[:20]:
-                try:
-                    fixes.add(fixed_in(get("/vulns/" + vid), s))
-                except Exception:
-                    pass
-            ours = [x for x in fixes if "deb13" in x and debian_version_cmp(x, v) > 0]   # a fix for Debian 13 we lack
+            fixes = {fixed_in(entry[vid], s) for vid in ids if entry[vid]}
+            ours = [x for x in fixes if x != NO_FIX and debian_version_cmp(x, v) > 0]   # a fix for Debian 13 we lack
             if ours:
-                what = "UPDATE: Debian 13 has %s (run the prepare_*.py again)" % max(ours, key=__import__("functools").cmp_to_key(debian_version_cmp))
+                what = "UPDATE: Debian 13 has %s (run the prepare_*.py again)" % max(ours, key=functools.cmp_to_key(debian_version_cmp))
                 urgent.append(s)
             else:
                 what = "no fix for Debian 13 yet (only in newer Debian, or none)"
             print("  %-28s %-28s %3d  %s" % (s, v, len(ids), what))
         print()
-        print("To update now: %s" % (", ".join(urgent) if urgent else "nothing -- every fix Debian 13 has is in"))
+        print("To update now: %s" % (", ".join(urgent) if urgent else "nothing found" if failed else "nothing -- every fix Debian 13 has is in"))
+        if failed:
+            print("NOT COMPLETE: %d holes could not be looked up (no connection?): run it again" % failed)
     print()
     print("By hand (not in OSV.dev as Debian packages): look at their pages")
     for p in others:

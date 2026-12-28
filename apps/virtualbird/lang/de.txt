@@ -104,3 +104,15 @@ untitled.txt
 = unbenannt.txt
 Run (F5) shows here what the program writes; type here when it asks.
 = Ausführen (F5) zeigt hier, was das Programm schreibt; wenn es fragt, tippst du hier.
+
+# the plugins' own texts (data/plugins/*.json, "about")
+Runs a single Java file straight from its source (java File.java), with the Java Development Kit.
+= Startet eine einzelne Java-Datei direkt aus dem Quelltext (java Datei.java), mit dem Java Development Kit.
+Java projects with a pom.xml: Build packs them (mvn package), Test runs their tests, Run starts the class open in front (exec:java).
+= Java-Projekte mit einer pom.xml: „Bauen“ packt sie (mvn package), „Testen“ startet ihre Tests, „Ausführen“ die Klasse, die vorne offen ist (exec:java).
+Python projects with a requirements.txt: Build installs the packages it lists.
+= Python-Projekte mit einer requirements.txt: „Bauen“ installiert die Pakete, die darin stehen.
+Runs Python files with python3 (Python 3.13, comes with Colibri).
+= Startet Python-Dateien mit python3 (Python 3.13, bei Colibri dabei).
+Runs shell scripts with Colibri's sh.
+= Startet Shell-Skripte mit der sh von Colibri.

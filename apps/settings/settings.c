@@ -231,17 +231,16 @@ static void panel_card(int h, const char *title, int *x, int *y) {
 }
 
 /* The lower end of the window: what went wrong, Cancel and the one button. 1 = pressed, and the person may
-   (when there is a password, the system asks for it in its own window: c_sudo_window) */
+   (the system asks in its own window: c_sudo_window) */
 static int panel_end_height(void) { return (panel_msg ? c_font_height(C_FONT_NORMAL) + 10 : 0) + 32 + 26; }
 static int panel_end(int x, int y, const char *button) {
-    int inner = RD_W - 56, r;
+    int inner = RD_W - 56;
     if (panel_msg) { c_text(&rw, x, y, panel_msg, C_FONT_NORMAL, C_COLOR_BAD); y += c_font_height(C_FONT_NORMAL) + 10; }
     if (c_button(&rw, &rui, x + inner - 170 - 12 - 110, y, 110, 32, "Cancel", 0) || rui.key == K_ESC) { panel_close(); return 0; }
     if (!c_button(&rw, &rui, x + inner - 170, y, 170, 32, button, 1) && rui.key != K_ENTER) return 0;
     rui.key = 0;
     panel_msg = 0;
-    r = c_sudo(0, 0);
-    return r == 0 || r == 1 || c_sudo_window(button, "Changing the system needs the sudo password.") == 1;      /* (1 = there is no password) */
+    return c_sudo_window(button, "Changing the system needs the sudo password.") == 1;
 }
 
 /* Autostart & Services: what runs for others (kernel/services.c: each package's service.txt), and the programs
@@ -446,7 +445,7 @@ static const char *u_why(int r) {
          : r == -C_EPERM ? "The last one who may sign in and use sudo must keep both."
          : r == -C_ENOSPC ? "8 users at most." : "That did not work.";
 }
-static int u_locked(void) { int r = c_sudo(0, 0); return r != 0 && r != 1; }   /* 0 = allowed now, 1 = no password at all */
+static int u_locked(void) { return c_sudo(0, 0) != 0; }
 
 /* Each person's colour (their round picture). Kept by Settings: "settings.ucolor_<name>";
    none chosen yet: one from the name, so that not everyone looks the same. */
@@ -667,8 +666,9 @@ static int user_dialog(int mode, const char *name) {
     ud.mode = mode;
     if (name) snprintf(ud.name, sizeof(ud.name), "%s", name);
     if (mode == UD_PASSWORD && u_locked()) {             /* one's own password needs no administrator, only the old one */
-        char me[40];
-        ud.own = c_whoami(me, sizeof(me)) == 0 && !strcasecmp(me, ud.name);
+        CUser u[16];                                    /* (none yet: the system asks, else any program could set the first) */
+        int n = c_users(u, 16);
+        for (int i = 0; i < n && i < 16; i++) if (u[i].current && u[i].has_password && !strcasecmp(u[i].name, ud.name)) ud.own = 1;
     }
     ud.colour = mode == UD_ADD ? 0 : u_colour(ud.name);
     if (c_window_open(&ud.w, UD_W, ud_height(mode, ud.own), titles[mode], WINDOW_TRANSPARENT) < 0) return 0;
@@ -760,7 +760,7 @@ static int u_unlock_card(int *y) {
     if (!u_locked()) return 1;
     c_round_rect(&win, CX, *y, CW, 56, 12, c_theme.surface);
     c_draw_glyph(&win, CX + 16, *y + 19, 18, C_SYM_LOCK, c_theme.text_dim);
-    c_text_wrap(&win, CX + 42, *y + 28 - fh, CW - 42 - 16 - 110 - 12, c_tr("Changes need the password of someone who may use sudo."), C_FONT_NORMAL, c_theme.text_dim);
+    c_text_wrap(&win, CX + 42, *y + 28 - fh, CW - 42 - 16 - 110 - 12, c_tr(c_sudo(0, 0) == 1 ? "This PC has no password. Colibri asks you before anything is changed." : "Changes need the password of someone who may use sudo."), C_FONT_NORMAL, c_theme.text_dim);
     if (c_button(&win, &ui, CX + CW - 16 - 110, *y + 12, 110, 32, "Unlock", 1))
         c_sudo_window("Change the users", "It needs the password of someone who may use sudo.");
     *y += 56 + 20;
@@ -1504,14 +1504,16 @@ static int security(int y) {
     c_group_row(&win, CX, sy + 2 * C_ROW_H, CW, 2, "Changed after signing", c_tr("refused"));
     c_group_row(&win, CX, sy + 3 * C_ROW_H, CW, 3, "Colibri's key", key);
     y = sy + 4 * C_ROW_H + 24;
-    sy = c_group(&win, CX, y, CW, "SYSTEM AND FILES", 4);
+    sy = c_group(&win, CX, y, CW, "SYSTEM AND FILES", 5);
     c_group_row(&win, CX, sy, CW, 0, "Changing the system", c_tr("needs your password (sudo)"));
     c_group_row(&win, CX, sy + C_ROW_H, CW, 1, "Other users' files", c_tr("closed to you"));
+    if (!panel_draw && c_group_row_lit(&win, &ui, CX, sy + 4 * C_ROW_H, CW, C_ROW_H, 0) && ui.clicked) c_syscall(SYS_SUDO_ASK, C_SUDO_ASK_SHOW, 0, 0, 0, 0);
+    c_group_row(&win, CX, sy + 4 * C_ROW_H, CW, 4, "Secret sign of the password window", c_tr("Show ›"));
     c_group_row(&win, CX, sy + 2 * C_ROW_H, CW, 2, "Passwords and keys", c_tr("no program can open them"));
     hover = !panel_draw && c_group_row_lit(&win, &ui, CX, sy + 3 * C_ROW_H, CW, C_ROW_H, 0);   /* (to the page Users) */
     c_group_row(&win, CX, sy + 3 * C_ROW_H, CW, 3, "Users and passwords", "\xE2\x80\xBA");
     if (hover && ui.clicked) { section = S_USERS; sub = 0; scroll = 0; u_say(0, 0); }
-    y = sy + 4 * C_ROW_H + 12;
+    y = sy + 5 * C_ROW_H + 12;
     y += c_text_wrap(&win, CX + 4, y, CW - 8, c_tr("Which apps may use the network or see the screen: Privacy."), C_FONT_NORMAL, c_theme.text_dim);
     return y + 16;
 }

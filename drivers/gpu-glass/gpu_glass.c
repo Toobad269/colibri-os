@@ -17,6 +17,8 @@
      clang -target x86_64-linux-gnu -O2 -fPIC -ffreestanding -fno-stack-protector -c gpu_glass.c
      ld.lld -pie --export-dynamic --dynamic-linker=/lib64/ld-linux-x86-64.so.2 gpu_glass.o <glibc>/libc.so.6 -o gpu-glass */
 
+#include "../../sdk/abi.h"          /* CGpuGlass, CGlassMail, SYS_GPU ... */
+
 typedef unsigned long size_t;
 typedef unsigned long long u64;
 typedef unsigned int u32;
@@ -30,6 +32,11 @@ void free(void *);
 void *memcpy(void *, const void *, size_t);
 void *memset(void *, int, size_t);
 int strcmp(const char *, const char *);
+int strncmp(const char *, const char *, size_t);
+typedef struct { unsigned long ino; long off; unsigned short reclen; unsigned char type; char name[256]; } Dirent;   /* glibc's */
+void *opendir(const char *);
+Dirent *readdir(void *);
+int closedir(void *);
 void *dlopen(const char *, int);
 void *dlsym(void *, const char *);
 char *dlerror(void);
@@ -84,7 +91,6 @@ long syscall(long nr, long a, long b, long c, long d, long e, long f) {
 }
 /* the quiet ones a driver library makes all the time (time, yield, who am I): counted too */
 static volatile long n_clock, n_yield, n_misc;
-struct timespec;
 int clock_gettime(int clk, struct timespec *t) { n_clock++; by_clock[clk & 15]++; return (int)answer(raw6(228, clk, (long)t, 0, 0, 0, 0)); }
 int sched_yield(void) { n_yield++; return (int)answer(raw6(24, 0, 0, 0, 0, 0, 0)); }
 int getpid(void) { n_misc++; return (int)raw6(39, 0, 0, 0, 0, 0, 0); }
@@ -95,7 +101,6 @@ int gettimeofday(struct timeval *tv, void *tz) { n_clock++; return (int)answer(r
 typedef unsigned long pthread_t;
 int pthread_create(pthread_t *, const void *, void *(*)(void *), void *);
 unsigned int sleep(unsigned int);
-int printf(const char *, ...);
 static void *watchdog(void *arg) {
     (void)arg;
     for (;;) {
@@ -336,18 +341,35 @@ static int (*fenceStatus)(VkDevice, VkFence);
 static int (*resetFences)(VkDevice, u32, const VkFence *);
 static int (*resetCmd)(VkCommandBuffer, u32);
 
+/* The version of the libraries in dir, from the name of one of them ("libnvidia-glcore.so.620.85.02"); 0 = found.
+   (It has to be the version of the card's driver in Colibri: the driver itself refuses another one.) */
+static int card_version(const char *dir, char *out, int max) {
+    static const char start[] = "libnvidia-glcore.so.";
+    void *d = opendir(dir);
+    Dirent *e;
+    int r = -1;
+    while (d && r && (e = readdir(d)))
+        if (!strncmp(e->name, start, sizeof(start) - 1) && e->name[sizeof(start) - 1] >= '0' && e->name[sizeof(start) - 1] <= '9') {
+            snprintf(out, (size_t)max, "%s", e->name + sizeof(start) - 1);
+            r = 0;
+        }
+    if (d) closedir(d);
+    return r;
+}
+
 /* Nvidia's Vulkan (the ICD in dir), a device with one compute queue; 0 = ready */
 static int card_open(const char *dir) {
     char path[512];
-    static const char *deps[] = {"libnvidia-tls.so.620.85.02", "libnvidia-glsi.so.620.85.02", "libnvidia-gpucomp.so.620.85.02",
-                                 "libnvidia-glvkspirv.so.620.85.02", "libnvidia-glcore.so.620.85.02", "libnvidia-eglcore.so.620.85.02", 0};
+    static const char *deps[] = {"tls", "glsi", "gpucomp", "glvkspirv", "glcore", "eglcore", 0};
+    char version[64];
+    if (card_version(dir, version, sizeof(version))) { printf("no Nvidia libraries in %s (libnvidia-glcore.so.<version>)\n", dir); return -1; }
     unsetenv("DISPLAY"); unsetenv("WAYLAND_DISPLAY");
     snprintf(path, sizeof(path), "%s/10_nvidia.json", dir);
     setenv("__EGL_VENDOR_LIBRARY_FILENAMES", path, 1);
     if (!dlopen("libGLdispatch.so.0", RTLD_NOW | RTLD_GLOBAL) || !dlopen("libEGL.so.1", RTLD_NOW | RTLD_GLOBAL)) { printf("no libEGL: %s\n", dlerror()); return -1; }
     for (int i = 0; deps[i]; i++) {
-        snprintf(path, sizeof(path), "%s/%s", dir, deps[i]);
-        if (!dlopen(path, RTLD_NOW | RTLD_GLOBAL)) { printf("%s: %s\n", deps[i], dlerror()); return -1; }
+        snprintf(path, sizeof(path), "%s/libnvidia-%s.so.%s", dir, deps[i], version);
+        if (!dlopen(path, RTLD_NOW | RTLD_GLOBAL)) { printf("%s: %s\n", path, dlerror()); return -1; }
     }
     snprintf(path, sizeof(path), "%s/libGLX_nvidia.so.0", dir);
     void *icd = dlopen(path, RTLD_NOW | RTLD_GLOBAL);
@@ -528,21 +550,7 @@ static int test(const char *dir) {
 }
 
 /* --- gpu-glass: the screen's glass on the card (sudo) --- */
-typedef struct {                                /* sdk/abi.h: CGpuGlass */
-    unsigned long long buffer, bytes;
-    unsigned int width, height, screen_bytes, reserved;
-} CGpuGlass;
-typedef struct {                                /* sdk/abi.h: CGlassMail */
-    volatile unsigned int awake, wanted, seq, done, failed, cancel, alive, reserved;
-    int job[24];
-} CGlassMail;
-#define SYS_GPU 524
-#define SYS_CORES 568
-#define C_GPU_GLASS 9
 #define IDLE_MS 500                             /* no glass for so long: the helper sleeps (looks every few ms) */
-#define C_GPU_STATE 7
-#define C_GPU_NVIDIA_SHOW 8
-#define C_GPU_WORKING 1
 int access(const char *, int);
 /* "sudo gpu nvidia show" returns at once and the driver goes on starting the card for a while: a job sent to the card
    in the middle of that (the picture changing over) can hang it. So: wait until the driver has finished. */
@@ -563,7 +571,6 @@ static int card_started(void) {
 }
 static long gpu_glass_call(CGpuGlass *q) { return raw6(SYS_GPU, C_GPU_GLASS, (long)q, sizeof(*q), 0, 0, 0); }
 static inline u64 rdtsc(void) { u32 lo, hi; __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi)); return (u64)hi << 32 | lo; }
-int nanosleep(const struct timespec *, struct timespec *);
 
 /* Every page of every readable mapping, touched once (reading /proc/self/maps): no page fault later, while the
    screen waits. Device and special mappings are left alone. */
@@ -647,7 +654,7 @@ static int serve(const char *dir) {
     u64 idle_since = rdtsc(), loop_at = rdtsc(), report_at = rdtsc();
     /* what it saw, said every 5 s while it works: did it run all the time (the longest gap in its own loop),
        how long a glass took on the card, how many came too late (the screen had given up already) */
-    u64 gap_max = 0, job_max = 0, seen_max = 0;
+    u64 gap_max = 0, job_max = 0;
     u32 jobs = 0, late = 0;
     long calls[6] = {0};                                                /* ioctl poll syscall clock yield misc, in jobs */
     for (;;) {
@@ -665,7 +672,7 @@ static int serve(const char *dir) {
             printf("; raw calls:");
             for (int i = 0; i < 512; i++) if (by_nr[i]) { printf(" nr %d x%ld", i, by_nr[i]); by_nr[i] = 0; }
             printf("\n");
-            jobs = late = 0; job_max = gap_max = seen_max = 0;
+            jobs = late = 0; job_max = gap_max = 0;
             report_at = rdtsc();
             loop_at = rdtsc();
         }
@@ -690,7 +697,6 @@ static int serve(const char *dir) {
             jobs++;
             if (m->cancel == seq) late++;
             if (took > job_max) job_max = took;
-            (void)seen_max;
             m->failed = st != 0;
             __atomic_store_n(&m->done, seq, __ATOMIC_RELEASE);
             last = seq;

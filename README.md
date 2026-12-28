@@ -116,7 +116,7 @@ Colibri's key: the installer shows "Checked by Colibri" and refuses one that was
 | Package | Version | What it is | Size |
 |---|---|---|---|
 | [Onyx](../../tree/package/onyx) | 1.3.2 | Every Minecraft version from Mojang, Fabric and mods from Modrinth in one click, sign-in with your Microsoft account (or an offline name) | 0.8 MB |
-| [Virtual Bird](../../tree/package/virtualbird) | 1.2 | A code editor for every language: your project's files, tabs with coloured code, and Run, Build and Test through plugins (Python, Java, Maven, shell scripts  | 0.3 MB |
+| [Virtual Bird](../../tree/package/virtualbird) | 1.3 | A code editor for every language: your project's files, tabs with coloured code, and Run, Build and Test through plugins (Python, Java, Maven, shell scripts  | 0.3 MB |
 <!-- /packages -->
 
 If a PC restarts again and again while Colibri starts, put an empty file

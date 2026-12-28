@@ -29,6 +29,13 @@ int main(int argc, char **argv) {
         return 127;
     }
     r = c_sudo_ticket(0);                               /* still a yes from the last 5 minutes? */
+    if (r == 1) {                                       /* this PC has no password: the system's window asks */
+        char what[300] = "";
+        for (int i = 1, n = 0; i < argc && n < (int)sizeof(what); i++) n += snprintf(what + n, sizeof(what) - n, "%s%s", i > 1 ? " " : "", argv[i]);
+        fprintf(stderr, "This PC has no password: answer in the window on its screen.\n");
+        if (c_sudo_window("Run a command with sudo", what) != 1) { fail("not allowed"); return 1; }
+        r = 0;
+    }
     if (r != 0) {                                       /* someone without the sudo right: an administrator may help */
         CUser u[16];
         int n = c_users(u, 16);

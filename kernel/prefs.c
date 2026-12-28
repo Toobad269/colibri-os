@@ -113,6 +113,11 @@ i64 prefs_get_int(const char *key, i64 fallback) {
     return v;
 }
 
+/* the clock follows its settings at once (clock_read below reads them) */
+static void clock_setting_changed(const char *key) {
+    if (!memcmp(key, "system.tz_", 10) || !memcmp(key, "system.clock_", 13)) wall_clock_again(1);
+}
+
 int prefs_set(const char *key, int type, const void *value, int len) {
     Pref *p = pref_find(key);
     int kl = (int)strlen(key);
@@ -120,6 +125,7 @@ int prefs_set(const char *key, int type, const void *value, int len) {
     if (type == 0) {                                   /* delete */
         if (!p) return 0;
         *p = prefs[--pref_count];
+        clock_setting_changed(key);
         save();
         return 0;
     }
@@ -134,6 +140,7 @@ int prefs_set(const char *key, int type, const void *value, int len) {
     p->type = (u8)type;
     p->len = (u16)len;
     memcpy(p->value, value, len);
+    clock_setting_changed(key);
     if (!memcmp(key, "now.", 4)) return 0;             /* (not kept: nothing to save) */
     save();
     return 0;
@@ -159,6 +166,7 @@ void prefs_forget(const char *prefix) {
 
 void prefs_reset(void) {
     pref_count = 0;
+    wall_clock_again(1);
     save();
     klog("Settings: back to the start values");
 }

@@ -49,9 +49,8 @@ static char history[HIST][512];
 static int history_n, history_pos = -1;
 
 /* sudo: asking for the password (the input is shown as dots) */
-enum { PW_NONE, PW_ASK, PW_NEW, PW_REPEAT, PW_CONFIRM };   /* PW_CONFIRM: "really delete?" (input shown) */
+enum { PW_NONE, PW_ASK, PW_CONFIRM };   /* PW_CONFIRM: "really delete?" (input shown) */
 static int pw_mode;
-static char pw_first[130];
 static char sudo_cmd[512];              /* what to do once the password is right */
 static int in_sudo;                     /* the command running now came through sudo */
 static char confirm_path[512];          /* a system folder/file to delete once the answer is y */
@@ -480,9 +479,11 @@ static void sudo_start(const char *what) {
     r = c_sudo(0, 0);
     if (r != 0 && r != 1 && c_sudo_ticket(0) == 0) r = 0;        /* this window said the password in the last 5 minutes */
     if (r == 0) { sudo_run(sudo_cmd); return; }
-    if (r == 1) {
-        out(COL_YELLOW, "There is no sudo password yet. Choose one (at least 4 characters).");
-        pw_mode = PW_NEW;
+    if (r == 1) {                                                /* no password on this PC: the system's window asks */
+        out(COL_DIM, "This PC has no password: answer in the window.");
+        draw_now();
+        if (c_sudo_window("Use sudo in the Terminal", sudo_cmd) == 1) sudo_run(sudo_cmd);
+        else out(COL_ERROR, "sudo: not allowed");
         return;
     }
     pw_mode = PW_ASK;
@@ -507,17 +508,6 @@ static void password_entered(char *pw) {
         r = c_sudo_ticket(pw);                                    /* also counts for sudo programs in this window */
         if (r == 0) sudo_run(sudo_cmd);
         else out(COL_ERROR, "sudo: %s", c_sudo_text(r));
-    } else if (mode == PW_NEW) {
-        if (strlen(pw) < 4) { out(COL_ERROR, "Too short -- at least 4 characters."); pw_mode = PW_NEW; return; }
-        snprintf(pw_first, sizeof(pw_first), "%s", pw);
-        pw_mode = PW_REPEAT;
-    } else if (mode == PW_REPEAT) {
-        if (strcmp(pw, pw_first)) { out(COL_ERROR, "The two passwords differ -- nothing changed."); }
-        else if (c_sudo(0, pw) == 0) {
-            out(COL_GREEN, "Password saved.");
-            if (sudo_cmd[0]) sudo_run(sudo_cmd);
-        } else out(COL_ERROR, "sudo: could not set the password");
-        memset(pw_first, 0, sizeof(pw_first));
     }
     memset(pw, 0, strlen(pw));
 }
@@ -1166,8 +1156,6 @@ static void draw(void) {
     CColor bg = c_theme.glass ? C_RGBA(12, 14, 20, 175) : C_RGB(22, 24, 30);
     int pl, el, input_rows;
     if (pw_mode == PW_ASK) snprintf(prompt, sizeof(prompt), "Password for sudo: ");
-    else if (pw_mode == PW_NEW) snprintf(prompt, sizeof(prompt), "New password: ");
-    else if (pw_mode == PW_REPEAT) snprintf(prompt, sizeof(prompt), "Repeat it: ");
     else if (pw_mode == PW_CONFIRM) snprintf(prompt, sizeof(prompt), "Sure? (y/n): ");
     else if (job_running) plain(job_part[job_plen[1] > 0], prompt, sizeof(prompt));   /* what the program asks */
     else snprintf(prompt, sizeof(prompt), "%s $ ", cwd);

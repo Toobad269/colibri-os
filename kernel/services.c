@@ -209,6 +209,7 @@ void packages_tick(void) {
 
 void services_tick(void) {
     packages_tick();
+    sudo_sign_tick();
     if (ticks >= services_next_scan) { services_scan(); services_next_scan = ticks + 3000; }
     for (int i = 0; i < service_n; i++) {
         Service *s = &services[i];

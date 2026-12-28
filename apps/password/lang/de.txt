@@ -77,3 +77,21 @@ Wolf
 = Wolf
 Zebra
 = Zebra
+This is your PC's sign. No program can find it out.
+= Das ist das Zeichen deines PCs. Kein Programm kann es herausfinden.
+Remember this sign
+= Merk dir dieses Zeichen
+It protects your password.
+= Es schützt dein Passwort.
+When Colibri asks for your password, this sign is always in the window. A program that imitates the window does not know it. No sign, or a different one: type nothing.
+= Fragt Colibri nach deinem Passwort, steht dieses Zeichen immer im Fenster. Ein Programm, das das Fenster nachmacht, kennt es nicht. Kein Zeichen oder ein anderes: nichts eintippen.
+To see it again: Settings, Security.
+= Noch einmal ansehen: Einstellungen, Sicherheit.
+Got It
+= Gemerkt
+No password on this PC. Better choose one now:
+= Dieser PC hat kein Passwort. Wähle am besten jetzt eins:
+New password
+= Neues Passwort
+Allow Without Password
+= Ohne Passwort erlauben

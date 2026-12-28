@@ -34,7 +34,12 @@ int main(int argc, char **argv) {
         for (int i = 0; i < n && i < 16; i++) if (u[i].current) has = u[i].has_password;
         if (none) { fail("no password: only with sudo -- try: sudo passwd --none"); return 1; }
         if (has && read_secret("Your password now: ", old, sizeof(old)) < 0) return 1;
-        r = c_sudo(has ? old : 0, pw);
+        if (has) r = c_sudo(old, pw);
+        else {                                          /* the first one: the system asks, else any program could set it */
+            fprintf(stderr, "Answer in the window on the PC's screen.\n");
+            if (c_sudo_window("Set the first password", me) != 1) { fail("not allowed"); return 1; }
+            r = c_user_password(me, pw);
+        }
     } else {
         r = c_user_password(mine ? me : name, none ? 0 : pw);
     }

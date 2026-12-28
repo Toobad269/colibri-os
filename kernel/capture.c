@@ -5,8 +5,8 @@
    pass on the person's answer, yes or no. After a yes the program sees the whole screen and may
    narrow it to a part itself (C_CAP_AREA); a click on its sign in the menu bar shows what it
    sees. The dock stays where it is, it only makes room for the bar of Win+I. While someone sees the screen the menu
-   bar shows it, and a click there ends it. The lock screen is never handed out: the picture
-   stands still until the person is back.
+   bar shows it, and a click there ends it. The lock screen and the password window are never
+   handed out: the picture stands still meanwhile.
 
    A program gets copies of the finished picture (gfx_back) and, each time, only the parts
    that changed since its last one: what gfx_present brings to the screen is noted here. */
@@ -110,7 +110,7 @@ static void capture_tell(int i, CCapture *c) {
     c->area = captures[i].area;
     c->w = captures[i].w;
     c->h = captures[i].h;
-    c->paused = screen_locked();
+    c->paused = screen_locked() || compositor_ask_visible();        /* (nor the password window: its sign is secret) */
     c->mouse_x = c->mouse_y = -1;
     if (c->state == C_CAPTURE_ON && cursor_where(&mx_, &my_)) {
         mx_ -= captures[i].x; my_ -= captures[i].y;

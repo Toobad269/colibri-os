@@ -30,6 +30,7 @@ static int r_pw_mode;               /* 1 = the input is the password (shown as s
 static int r_reset_only;            /* locked, no tries left: only "reset" (and reboot) are allowed */
 static char r_pending[100];         /* the command to run once the password is right ("" = open the console) */
 static int r_unlocked;              /* the right password was given during this visit */
+static int r_private;               /* ... and what it showed since then is still in r_lines: wiped before the next visit */
 
 /* what crashed (set by panic.c) */
 static char crash_reason[96], crash_culprit[32];
@@ -332,6 +333,9 @@ static int r_protected(const char *cmd) {
     return r_word(cmd, "kill") || r_word(cmd, "restore") || r_word(cmd, "settings-reset") || r_word(cmd, "repair") || r_word(cmd, "reset");
 }
 
+/* commands that show files: which ones, says console_may_show */
+static int r_shows(const char *cmd) { return r_word(cmd, "cat") || r_word(cmd, "ls") || r_word(cmd, "files"); }
+
 /* help [all]: the commands */
 static void r_help(const char *cmd, int crashed) {
     int all = !strcmp(r_arg(cmd), "all");
@@ -363,7 +367,7 @@ static void r_help(const char *cmd, int crashed) {
     r_printf("  settings-reset   all settings back to their start values");
     r_printf("  clear      empty the screen");
     if (!crashed) r_printf("  crash      show the crash screen (test)");
-    if (sudo_has_password()) r_printf("  (kill, restore, settings-reset, repair and reset need the sudo password after a crash)");
+    if (sudo_has_password()) r_printf("  (kill, restore, settings-reset, repair, reset and people's own files need the sudo password after a crash)");
 }
 
 /* check (after a crash): what broke, and can it be repaired? */
@@ -510,10 +514,15 @@ static int r_run(int crashed) {
         r_printf("  Locked: no password tries left. Only  reset  (erases everything of yours) or  reboot.");
         return 0;
     }
-    if (r_protected(cmd) && r_needs_password() && !r_reset_only) {
+    if (r_shows(cmd) && !console_may_show(r_arg(cmd))) {
+        r_printf("  This file holds passwords or secret keys: it is never shown.");
+        return 0;
+    }
+    if ((r_protected(cmd) || (r_shows(cmd) && console_may_show(r_arg(cmd)) == 2)) && r_needs_password() && !r_reset_only) {
         format(r_pending, sizeof(r_pending), "%s", cmd);
         r_pw_mode = 1;
-        r_printf("  This changes the system: type the sudo password (Esc cancels).");
+        r_printf(r_shows(cmd) ? "  These are someone's own files: type the sudo password (Esc cancels)."
+                              : "  This changes the system: type the sudo password (Esc cancels).");
         r_lock_note();
         return 0;
     }
@@ -602,7 +611,7 @@ static int r_password(int crashed) {
         else r_printf("  Wrong password.");
         return 0;
     }
-    r_unlocked = 1;
+    r_unlocked = r_private = 1;
     r_pw_mode = 0;
     if (r_pending[0]) {                     /* the command that asked for it */
         format(r_input, sizeof(r_input), "%s", r_pending);
@@ -625,6 +634,13 @@ int rescue_console(int crashed) {
     if (!crashed) smp_standstill_begin(rescue_busy);    /* it owns the PC: nothing anyone holds can stop it (after a
                                                            crash the crash screen did that already) */
     klog(crashed ? "Emergency console opened (after a crash)" : "Emergency console opened (F8 held)");
+    if (r_private && sudo_has_password()) {             /* someone else may stand here now (also: after a crash) */
+        memset(r_lines, 0, sizeof(r_lines));
+        memset(r_hist, 0, sizeof(r_hist));
+        r_count = r_hist_n = 0;
+        r_hist_pos = -1;
+    }
+    r_private = 0;
     if (!r_count && !r_lines[0][0]) r_printf("Colibri emergency console. Type help to see what it can do.");
     r_len = 0;
     r_input[0] = 0;

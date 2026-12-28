@@ -3,6 +3,7 @@
    into memory. Programs can read, create and change files; fat.c writes
    every change back to the stick a moment later. */
 #include "kernel.h"
+#include "fat_name.h"
 
 static Node *fs_root;
 
@@ -106,7 +107,6 @@ Node *node_find(const char *path) {
     return k;
 }
 
-/* Creates the last part of the path (the folders before it must exist) */
 /* put k into folder p: alphabetically, folders first */
 static void node_link(Node *p, Node *k) {
     Node **pp = &p->child;
@@ -127,6 +127,25 @@ static void node_link(Node *p, Node *k) {
     *pp = k;
 }
 
+/* Can a file with this name (n bytes) be saved? The drive keeps names as UTF-16, up to 255 units. One that cannot
+   be saved must not come into being: every save would fail because of it, for good. */
+static int node_name_ok(const char *name, int n) {
+    char one[256];
+    u16 units[256];
+    if (n <= 0 || n > 255) return 0;
+    memcpy(one, name, n);
+    one[n] = 0;
+    return fat_name_utf16(one, units, 255) > 0;
+}
+i64 node_create_error(const char *path) {
+    int n = (int)strlen(path), end;
+    while (n > 0 && path[n - 1] == '/') n--;
+    end = n;
+    while (n > 0 && path[n - 1] != '/') n--;
+    return end > n && !node_name_ok(path + n, end - n) ? -C_EILSEQ : -C_ENOENT;
+}
+
+/* Creates the last part of the path (the folders before it must exist) */
 Node *node_create(const char *path, int is_dir) {
     char parent_path[256];
     int i, last = -1, n;
@@ -142,6 +161,7 @@ Node *node_create(const char *path, int is_dir) {
     if (n == 0 || n > 255) return 0;
     k = node_find_child(p, path, n);
     if (k) return k;
+    if (!node_name_ok(path, n)) return 0;
     k = kmalloc(sizeof(Node));
     if (!k) return 0;                                  /* memory full: "no room", not a crash */
     files_changed(k);
@@ -168,6 +188,31 @@ static int node_ready_all(Node *k) {
 
 static void node_unlink_memory(Node *k);
 
+/* k out of its folder and into p, with this name (n bytes) */
+static void node_relink(Node *k, Node *p, const char *name, int n) {
+    Node **pp;
+    for (pp = &k->parent->child; *pp && *pp != k; pp = &(*pp)->next) ;
+    if (*pp) *pp = k->next;
+    memcpy(k->name, name, n);
+    k->name[n] = 0;
+    node_link(p, k);
+}
+
+int node_move_back(Node *k, const char *to) {
+    char dir[256];
+    int last = (int)strlen(to);
+    Node *p;
+    if (!k->parent || node_find(to)) return 0;              /* (something else is there now) */
+    while (last > 0 && to[last] != '/') last--;
+    memcpy(dir, to, last);
+    dir[last] = 0;
+    p = node_find(dir);
+    if (!p || !p->is_dir) return 0;
+    if (node_in_apps(k) || node_in_apps(p)) { apps_changed = 1; apps_changed_at = time_ms(); }
+    node_relink(k, p, to + last + 1, (int)strlen(to + last + 1));
+    return 1;
+}
+
 /* rename / move (mv). A file there already is replaced; a folder there is not. */
 int node_rename(Node *k, const char *to) {
     /* A file still on the stick (not read yet, or read piece by piece) moves without being read: only its entry
@@ -189,6 +234,7 @@ int node_rename(Node *k, const char *to) {
     n = 0;
     while (to[last + 1 + n] && to[last + 1 + n] != '/') n++;
     if (!n || n > 255) return -C_EINVAL;
+    if (!node_name_ok(to + last + 1, n)) return -C_EILSEQ;
     for (Node *q = p; q; q = q->parent) if (q == k) return -C_EINVAL;     /* not into itself */
     fat_node_path(k, from, sizeof(from));
     if (!moves && fat_deleted(k) < 0) return -C_ENOMEM;
@@ -196,15 +242,8 @@ int node_rename(Node *k, const char *to) {
        it first would lose the old version if the new one cannot be saved. */
     if (there) node_unlink_memory(there);
     k->parent->mtime = p->mtime = unix_now();       /* both folders changed; the file itself keeps its time, as on Linux */
-    {
-        Node **pp;
-        for (pp = &k->parent->child; *pp && *pp != k; pp = &(*pp)->next) ;
-        if (*pp) *pp = k->next;
-    }
     if (node_in_apps(k)) { apps_changed = 1; apps_changed_at = time_ms(); }
-    memcpy(k->name, to + last + 1, n);
-    k->name[n] = 0;
-    node_link(p, k);
+    node_relink(k, p, to + last + 1, n);
     if (moves) { fat_moved(k, from); return 0; }       /* (its content stays on the stick, untouched; the room was looked at above, with the lock) */
     node_all_changed(k);
     return 0;

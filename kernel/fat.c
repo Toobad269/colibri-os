@@ -26,13 +26,22 @@ typedef struct {
     u32 free_hint;
     u32 free_count;                    /* free clusters as FSInfo says (0xFFFFFFFF = unknown) */
     int free_changed;
+    u32 serial;                        /* the number it got when it was formatted */
+    int came;                          /* Drive.came when it was opened; another one now: not read or written before home_there */
 } Volume;
 static Volume vol = {.disk = -1, .free_hint = 2, .free_count = 0xFFFFFFFF};
 static u8 *sector_buf;                 /* one page for small jobs */
 
 /* --- Blocks ----------------------------------------------------------------- */
-static int rd(u64 sector, u32 count, void *buf) { return drive_read(vol.disk, vol.part + sector, count, buf); }
-static int wr(u64 sector, u32 count, const void *buf) { return drive_write(vol.disk, vol.part + sector, count, buf); }
+static volatile int changes;           /* something is to be saved (see "What changed") */
+static int same_stick(void) {
+    const Drive *d = drive_get(vol.disk);
+    if (d && (!vol.came || vol.came == d->came)) return 1;
+    changes = 1;                       /* (the next save looks whether it is back) */
+    return 0;
+}
+static int rd(u64 sector, u32 count, void *buf) { return same_stick() ? drive_read(vol.disk, vol.part + sector, count, buf) : -1; }
+static int wr(u64 sector, u32 count, const void *buf) { return same_stick() ? drive_write(vol.disk, vol.part + sector, count, buf) : -1; }
 static u64 cluster_sector(u32 c) { return vol.data_start + (u64)(c - 2) * vol.spc; }
 
 /* --- The table (FAT), with a 32 KB window kept in memory ------------------------ */
@@ -592,6 +601,7 @@ static int fat_looked;                 /* tell why only on the first look */
 static int vol_open(u64 start) {       /* read the FAT32 numbers of the part at start */
     const Fat32Boot *f = (const Fat32Boot *)sector_buf;
     vol.part = start;
+    vol.came = 0;
     if (rd(0, 1, sector_buf) < 0) { why("Stick: sector %lu can not be read", start); return 0; }
     if (sector_buf[510] != 0x55 || sector_buf[511] != 0xAA) return 0;
     if (f->fat_size16 != 0 || f->root_entries != 0) return 0;      /* not FAT32 */
@@ -608,6 +618,8 @@ static int vol_open(u64 start) {       /* read the FAT32 numbers of the part at 
     vol.cluster_bytes = vol.bps * vol.spc;
     if (!vol.nfats || !vol.fat_size || vol.cluster_bytes > 64 * 1024 || vol.clusters < 65525 / 16) { why("Stick: odd FAT32 numbers"); return 0; }
     vol.blocks = f->blocks;
+    vol.serial = f->serial;
+    vol.came = drive_get(vol.disk)->came;
     win_first = 0xFFFFFFFF;
     win_dirty = 0;
     vol.free_hint = 2;
@@ -671,7 +683,6 @@ static int find_volume(void) {
 static char gone_first[GONE_FIRST][256];     /* (a path, as long as a Linux path may be here) */
 static char (*gone)[256] = gone_first;       /* grows when full (gone_cap) */
 static int gone_count, gone_cap = GONE_FIRST;
-static volatile int changes;
 static u64 last_change;
 int fat_on;
 
@@ -767,7 +778,7 @@ static int move_path(const char *from, const char *to) {
         return r;
     }
     if (replace) {
-        if (t.is_dir || entry_switch(dst, t.entry, f.cluster, f.size, moved_time) < 0) r = -1;
+        if (entry_switch(dst, t.entry, f.cluster, f.size, moved_time) < 0) r = -1;
     } else if (dir_add(dst, tname, ATTR_CHANGED, f.cluster, f.size, moved_time) < 0) r = -1;
     if (!r && (win_flush() < 0 || drive_flush(vol.disk) < 0)) r = -1;
     if (!r) {
@@ -976,6 +987,51 @@ int fat_save_text(char *out, int max) {
 #define FAILS_MAX 5
 static int head_fails;
 
+/* (with the stick's lock) Is the drive there and does it answer? A stick that was pulled out, or is starting again,
+   says nothing about the move or delete that failed meanwhile: that try does not count */
+static int drive_answers(void) { return drive_get(vol.disk) && rd(0, 1, sector_buf) == 0; }
+
+/* (with the stick's lock) Our stick is plugged in. One that was pulled out and came back joins the drive list
+   here, and goes on only when it is the very same: another one of its kind must not get our files */
+static int home_there(void) {
+    static int said;
+    const Fat32Boot *b = (const Fat32Boot *)sector_buf;
+    const Drive *d = drive_get(vol.disk);
+    int came = vol.came, ok;
+    if (!d) for (int nth = 0; nth < 4 && usb_disk_find(nth) >= 0; nth++) ;
+    if (!(d = drive_get(vol.disk))) return 0;
+    if (d->came == vol.came) return 1;
+    vol.came = d->came;
+    ok = rd(0, 1, sector_buf) == 0 && b->serial == vol.serial && b->blocks == vol.blocks && b->root_cluster == vol.root_cluster;
+    if (!ok) vol.came = came;
+    if (ok) klog("Stick: it is back, saving goes on");
+    else if (said != d->came) klog("Stick: the one plugged in is not the one Colibri started from -- nothing is saved to it");
+    said = d->came;
+    return ok;
+}
+
+/* The move from -> to is given up: the file is still at from on the stick, so in memory it goes back there, too --
+   from its new place, nobody could read it any more. (Changed meanwhile: it is saved anew at its new place anyway.) */
+static void move_give_up(const char *from, const char *to) {      /* (with the kernel lock) */
+    char at[256];
+    Node *n;
+    format(at, sizeof(at), "%s", to);
+    for (int i = 0; i < moves_n; i++) {                     /* where later moves took it */
+        if (!strcmp(moves[i].from, at)) format(at, sizeof(at), "%s", moves[i].to);
+        else if (!strcmp(moves[i].to, at)) return;          /* (another file took its place: it is gone) */
+    }
+    n = node_find(at);
+    if (!n || n->is_dir || n->dirty || !node_move_back(n, from)) return;
+    format(at, sizeof(at), "%s", to);
+    for (int i = 0; i < moves_n; i++)                       /* those moves are off with it */
+        if (!strcmp(moves[i].from, at)) {
+            format(at, sizeof(at), "%s", moves[i].to);
+            memmove(moves + i, moves + i + 1, (u64)(moves_n - i - 1) * sizeof(moves[0]));
+            moves_n--;
+            i--;
+        }
+}
+
 int fat_flush(void) {
     int r = 0;
     u64 t0 = time_ms(), f;
@@ -986,7 +1042,8 @@ int fat_flush(void) {
     changes = 0;
     if (fat_progress && !irq_enabled()) { fp_done = 0; fp_total = gone_count + count_dirty(node_root()); }
     irq_restore(f);
-    for (;;) {                                          /* moves first, in order: a deleted folder must not take a file that moved out of it */
+    if (!home_there()) r = -1;                          /* (all of it stays noted until the stick is back) */
+    while (!r) {                                        /* moves first, in order: a deleted folder must not take a file that moved out of it */
         char from[256], to[256];
         int ok;
         f = irq_save();
@@ -995,7 +1052,7 @@ int fat_flush(void) {
         memcpy(to, moves[0].to, sizeof(to));
         irq_restore(f);
         ok = move_path(from, to) >= 0;
-        if (!ok && ++head_fails < FAILS_MAX) { r = -1; klog("Stick: could not move %s -- tries again", from); break; }
+        if (!ok && (!drive_answers() || ++head_fails < FAILS_MAX)) { r = -1; klog("Stick: could not move %s -- tries again", from); break; }
         if (!ok) {                                      /* never works: it must not stop all saving for ever */
             klog("Stick: could not move %s to %s %d times -- given up", from, to, FAILS_MAX);
             fat_note = ON_DRIVE("A file could not be moved on the stick. Its old place is kept.", "A file could not be moved on the SSD. Its old place is kept.");
@@ -1006,6 +1063,7 @@ int fat_flush(void) {
             moves_n--;
             if (moves_n) memmove(moves, moves + 1, (u64)moves_n * sizeof(moves[0]));
         }
+        if (!ok) move_give_up(from, to);
         irq_restore(f);
     }
     while (!r) {
@@ -1018,7 +1076,7 @@ int fat_flush(void) {
         /* Keep a failed delete queued. Do not write a newly created file
            at the same path until the old deletion has succeeded. */
         if (delete_path(path) < 0) {
-            if (++head_fails < FAILS_MAX) { r = -1; break; }
+            if (!drive_answers() || ++head_fails < FAILS_MAX) { r = -1; break; }
             klog("Stick: could not delete %s %d times -- given up", path, FAILS_MAX);
             fat_note = ON_DRIVE("A file could not be deleted on the stick. It may come back after a restart.", "A file could not be deleted on the SSD. It may come back after a restart.");
         }
@@ -1211,6 +1269,7 @@ static int fat_mount(void) {
     for (int i = 0; i < drive_count(); i++) {
         if (!drive_get(i)) continue;
         vol.disk = i;
+        vol.came = 0;
         if (!want_start && !drive_get(i)->write_all) continue;   /* without knowing the part: sticks only, as before */
         if (find_volume()) return 1;
     }

@@ -1119,9 +1119,9 @@ void c_draw_file_icon(CWindow *win, int x, int y, int size, const char *name);
 uint32_t *c_load_app_icon(const char *app_dir, int size);
 uint32_t *c_icon_scaled(const uint32_t *icon_rgba, int size);   /* a raw C_ICON_SIZE icon at any size (malloc'd) */
 /* --- sudo: things that need the password ------------------------------------
-   c_sudo(password, 0): 0 = allowed for 5 minutes, 1 = no password set yet,
+   c_sudo(password, 0): 0 = allowed for 5 minutes, 1 = this PC has no password (c_sudo_window asks the person),
    negative = wrong (C_EPERM) or too fast after a wrong one (C_EAGAIN).
-   c_sudo(0, new) sets the first password (or a new one while allowed). */
+   c_sudo(0, new) sets a new one while allowed. */
 int c_sudo(const char *password, const char *new_password);
 const char *c_sudo_text(int r);             /* why c_sudo / c_sudo_ticket said no, in words of the system language ("" = it said yes) */
 
