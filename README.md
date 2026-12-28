@@ -20,7 +20,7 @@ drives; "Replace ..." erases what is named there.
 **Looking for something smaller?** [Colibri Lite](https://github.com/Toobad269/colibri-lite) is its text-only sister
 for the Raspberry Pi 5 and weak PCs, open source (MIT).
 
-## What it can do
+## What Colibri OS can do
 
 - **Windows and desktop:** dock, menu bar, notifications, light and dark look, glass look
 - **Apps:** Files, Preview (shows pictures, PDFs, 3D models, program code and almost any other file), Text Editor, Terminal, Settings, Calculator, Birdwatcher (programs and
