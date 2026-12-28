@@ -524,6 +524,7 @@ void fat_save_log(void);           /* the log onto the stick now (before a risky
 #define PREFS_FILE "/system/settings.db"
 #define PREFS_BACKUP "/system/settings.bak"
 #define USERS_FILE "/system/users.key"
+#define SIGN_FILE "/system/sign.key"      /* the password window's secret sign (ask.c) */
 #define OLD_KEY_FILE "/system/sudo.key"     /* the one password of older sticks */
 #define WIFI_FILE "/system/wifi.txt"        /* the saved network */
 #define LOG_FILE "/system/log.txt"          /* the log on the stick: read it on another computer */
@@ -550,6 +551,13 @@ void acpi_poweroff(void);
 void power_down(int restart);       /* save everything, then switch off or restart (does not come back) */
 void sha256(const u8 *data, u64 n, u8 out[32]);
 i64 sudo_call(u64 *until, const char *pw, const char *new_pw);
+int sudo_ask_pid(void);                             /* ask.c: the system's password window */
+i64 sudo_ask_start(int pid, const char *path, const CSudoAsk *q);
+i64 sudo_ask_state(int pid);
+i64 sudo_ask_get(int pid, CSudoAsk *out);
+i64 sudo_ask_answer(int pid, const char *pw);
+u64 *process_sudo_until(int pid);                   /* 0 = no such program */
+void compositor_ask_front(void);
 int sudo_has_password(void);
 extern const char *const personal_files[];   /* reset.c: the person's own files (0 at the end) */
 void ssh_service(void);             /* ssh.c: from the shell keeper */

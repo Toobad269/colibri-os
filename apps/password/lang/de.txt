@@ -1,0 +1,79 @@
+# The system's password window -- German. The format: sdk/langtab.h.
+Your PC's secret sign. If it is missing or different, the window is fake: type nothing.
+= Das Geheimzeichen deines PCs. Fehlt es, ist das Fenster falsch: nichts eintippen!
+Asked by %s (/apps/%s)
+= Gefragt von %s (/apps/%s)
+Asked by %s, a part of Colibri
+= Gefragt von %s, einem Teil von Colibri
+Asked by %s
+= Gefragt von %s
+The two passwords are not the same.
+= Die zwei Passwörter sind nicht gleich.
+Repeat the password
+= Passwort wiederholen
+
+# The animals of the sign
+Falcon
+= Falke
+Otter
+= Otter
+Badger
+= Dachs
+Lynx
+= Luchs
+Heron
+= Reiher
+Fox
+= Fuchs
+Whale
+= Wal
+Beaver
+= Biber
+Hedgehog
+= Igel
+Owl
+= Eule
+Dolphin
+= Delfin
+Marten
+= Marder
+Raven
+= Rabe
+Walrus
+= Walross
+Bison
+= Bison
+Crane
+= Kranich
+Gecko
+= Gecko
+Ibex
+= Steinbock
+Jackdaw
+= Dohle
+Koala
+= Koala
+Lobster
+= Hummer
+Mole
+= Maulwurf
+Newt
+= Molch
+Ostrich
+= Strauß
+Penguin
+= Pinguin
+Quail
+= Wachtel
+Rabbit
+= Hase
+Swan
+= Schwan
+Tiger
+= Tiger
+Turtle
+= Schildkröte
+Wolf
+= Wolf
+Zebra
+= Zebra

@@ -254,3 +254,5 @@ A file could not be deleted on the stick. It may come back after a restart.
 = Eine Datei konnte auf dem Stick nicht gelöscht werden. Sie kommt nach einem Neustart vielleicht wieder.
 A file could not be deleted on the SSD. It may come back after a restart.
 = Eine Datei konnte auf der SSD nicht gelöscht werden. Sie kommt nach einem Neustart vielleicht wieder.
+The password window does not open: a part of Colibri is missing. Hold F8 for 5 seconds to repair it.
+= Das Passwortfenster geht nicht auf: Ein Teil von Colibri fehlt. Halte F8 5 Sekunden lang, um es zu reparieren.

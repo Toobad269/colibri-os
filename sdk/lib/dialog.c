@@ -29,13 +29,17 @@ int c_dialog_kept_event(CEvent *e) {       /* (used by c_event) */
 void c_dialog_begin(void) { dialog_open = 1; }
 void c_dialog_end(void) { dialog_open = 0; }
 int c_dialog_open(void) { return dialog_open; }
+/* an event for the app's own window: input is dropped (the dialog is in charge), the rest waits */
+static void dialog_keep(const CEvent *e) {
+    if (e->type == EV_KEY || e->type == EV_MOUSE_DOWN || e->type == EV_MOUSE_UP ||
+        e->type == EV_MOUSE_MOVE || e->type == EV_WHEEL || e->type == EV_MENU) return;
+    if (kept_n < KEEP_MAX) kept[kept_n++] = *e;
+}
 int c_dialog_event(CWindow *w, CEvent *e, int timeout_ms) {
     while (c_event(e, timeout_ms)) {
         if (e->window == w->id) return 1;
         if (e->type == EV_MOUSE_DOWN) c_window_action(w->id, WA_ACTIVATE);   /* a click on the app's other window: this one comes back to the front */
-        if (e->type == EV_KEY || e->type == EV_MOUSE_DOWN || e->type == EV_MOUSE_UP ||
-            e->type == EV_MOUSE_MOVE || e->type == EV_WHEEL || e->type == EV_MENU) continue;   /* the dialog is in charge */
-        if (kept_n < KEEP_MAX) kept[kept_n++] = *e;
+        dialog_keep(e);
     }
     return 0;
 }
@@ -404,55 +408,27 @@ int c_folder_dialog(CWindow *parent, const char *title, char *out, int max) {
     return r;
 }
 
-/* --- The password window -------------------------------------------------------------------------
-   Every "only with the sudo password" of every app comes here: one small window of its own, in front, a lock,
-   the question, the field, Cancel and OK. Like the Open window it runs until it is answered, and the app's
-   own window waits meanwhile. 1 = may (the password was right, or none is needed now), 3 = cancelled. */
+/* Every "only with the sudo password" of every app comes here. The window belongs to the system
+   (/system/core/password, kernel/ask.c), not to the app: the app never sees the password, and the person
+   can tell the real window by its seal and its secret sign. The app waits meanwhile; a click on it brings the
+   password window back to the front. 1 = may (the password was right, or none is needed now), 3 = cancelled. */
 int c_sudo_window(const char *title, const char *text) {
-    static char pw[130];
-    char note[120] = "";
-    CWindow w;
-    CUi ui;
+    CSudoAsk q;
     CEvent e;
-    int a = 0, first = c_sudo(0, 0) == 1, H = text ? 248 : 220;
+    long r;
     if (c_sudo(0, 0) == 0) return 1;                    /* allowed for a while already */
-    if (c_window_open(&w, 460, H, c_tr("Password"), WINDOW_TRANSPARENT) < 0) return 3;
-    c_window_action(w.id, WA_ACTIVATE);
-    memset(&ui, 0, sizeof(ui));
-    memset(pw, 0, sizeof(pw));
+    memset(&q, 0, sizeof(q));
+    snprintf(q.title, sizeof(q.title), "%s", c_tr(title));
+    if (text) snprintf(q.text, sizeof(q.text), "%s", c_tr(text));
+    if (c_syscall(SYS_SUDO_ASK, C_SUDO_ASK_START, (long)&q, 0, 0, 0) < 0) return 3;
     c_dialog_begin();
-    while (!a) {
-        int y = 24, ok;
-        c_fill(&w, 0, 0, w.w, w.h, c_theme.background);
-        c_draw_icon(&w, 24, y, 44, C_SYM_LOCK, C_ICON_TILE, C_RGB(88, 86, 214));
-        c_clip(&w, 84, 0, w.w - 104, w.h);
-        c_text(&w, 84, y + 2, c_tr(title), C_FONT_BOLD, c_theme.text);
-        if (text) c_text_wrap(&w, 84, y + 26, w.w - 108, c_tr(text), C_FONT_NORMAL, c_theme.text_dim);
-        c_clip(&w, 0, 0, 0, 0);
-        y = text ? 100 : 76;
-        c_text(&w, 24, y, c_tr(first ? "Choose a sudo password (at least 4 characters):" : "The sudo password:"), C_FONT_NORMAL, c_theme.text_dim);
-        ui.focus = C_ASK_SUDO_FIELD;
-        ok = c_password_field(&w, &ui, C_ASK_SUDO_FIELD, 24, y + 24, w.w - 48, pw, sizeof(pw), "Password");
-        if (note[0]) c_text(&w, 24, y + 66, note, C_FONT_NORMAL, C_COLOR_BAD);
-        if (c_button(&w, &ui, w.w - 124, H - 52, 100, 32, "OK", 1)) ok = 1;
-        if (c_button(&w, &ui, w.w - 236, H - 52, 100, 32, "Cancel", 0) || ui.key == K_ESC) a = 3;
-        if (ok && !a) {
-            int r = !first ? c_sudo(pw, 0) : strlen(pw) >= 4 ? c_sudo(0, pw) : -2;
-            if (r == 0) a = 1;
-            else snprintf(note, sizeof(note), "%s", r == -2 ? c_tr("At least 4 characters, please.") : c_sudo_text(r));
-            memset(pw, 0, sizeof(pw));
-        }
-        c_ui_end(&ui);
-        c_present(&w);
-        if (a) break;
-        if (!c_dialog_event(&w, &e, -1)) continue;
-        if (e.type == EV_CLOSE) { a = 3; break; }
-        c_ui_event(&ui, &e);
+    while ((r = c_syscall(SYS_SUDO_ASK, C_SUDO_ASK_STATE, 0, 0, 0, 0)) == C_SUDO_ASKING) {
+        if (!c_event(&e, 60)) continue;
+        if (e.type == EV_MOUSE_DOWN) c_syscall(SYS_SUDO_ASK, C_SUDO_ASK_STATE, 1, 0, 0, 0);
+        dialog_keep(&e);
     }
-    memset(pw, 0, sizeof(pw));
     c_dialog_end();
-    c_window_close(&w);
-    return a;
+    return r == C_SUDO_YES ? 1 : 3;
 }
 
 /* A question in a small window of its own, in front: for apps whose window lies under the others (the desktop,

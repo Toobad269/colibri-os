@@ -309,10 +309,10 @@ static int load_package(const char *path) {
 }
 
 /* --- Steps ---------------------------------------------------------------------- */
-enum { S_INTRO, S_PASSWORD, S_WORK, S_DONE, S_PROBLEM, S_GET, S_LOADING };
-static int step, uninstalling, file_index, need_new_pw;
+enum { S_INTRO, S_WORK, S_DONE, S_PROBLEM, S_GET, S_LOADING };
+static int step, uninstalling, file_index;
 static uint64_t unsigned_asked;         /* "install it anyway?" is open since then (0 = it is not) */
-static char pw[64], pw2[64], pw_msg[120], current[120];
+static char current[120];
 static CWindow win;
 static CUi ui;
 
@@ -386,37 +386,23 @@ static void work(void) {
     step = S_DONE;
 }
 
-static void try_password(void) {
-    int r;
-    if (need_new_pw) {
-        if (strlen(pw) < 4) { snprintf(pw_msg, sizeof(pw_msg), "%s", c_tr("At least 4 characters, please.")); return; }
-        if (strcmp(pw, pw2)) { snprintf(pw_msg, sizeof(pw_msg), "%s", c_tr("The two passwords are not the same.")); pw2[0] = 0; return; }
-        r = c_sudo(0, pw);
-        if (r == 0) r = c_sudo(pw, 0);
-    } else r = c_sudo(pw, 0);
-    memset(pw, 0, sizeof(pw));
-    memset(pw2, 0, sizeof(pw2));
-    if (r == 0) { step = S_WORK; file_index = 0; pw_msg[0] = 0; return; }
-    snprintf(pw_msg, sizeof(pw_msg), "%s", c_sudo_text(r));
-    ui.focus = 1;
-}
-
+/* the system asks for the password, in its own window (c_sudo_window) */
 static void go_password(int remove) {
+    if (c_sudo_window(remove ? "Remove a program" : "Install a program",
+                      remove ? "Removing a program needs the sudo password." : "Installing a new program needs the sudo password.") != 1) return;
     uninstalling = remove;
-    if (c_sudo(0, 0) == 0) { step = S_WORK; file_index = 0; return; }      /* still allowed from before */
-    need_new_pw = c_sudo(0, 0) == 1;
-    step = S_PASSWORD;
-    ui.focus = 1;
+    step = S_WORK;
+    file_index = 0;
 }
 
 /* --- Drawing ----------------------------------------------------------------------- */
 static void draw_steps(void) {
-    const char *names[] = {"Introduction", "Password", uninstalling ? "Remove" : "Install", "Summary"};
-    int at = step == S_PROBLEM ? 3 : step == S_DONE ? 3 : step;
+    const char *names[] = {"Introduction", uninstalling ? "Remove" : "Install", "Summary"};
+    int at = step == S_PROBLEM || step == S_DONE ? 2 : step;
     c_fill(&win, 0, 0, SIDE, H, c_sidebar_color());
     c_fill(&win, SIDE - 1, 0, 1, H, c_theme.line);
     c_text(&win, 24, 26, c_tr(uninstalling ? "Uninstall" : "Install"), C_FONT_BOLD, c_theme.text_dim);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 3; i++) {
         int y = 66 + i * 38, done = i < at, now = i == at;
         CColor dot = now || done ? c_theme.accent : (c_theme.dark ? C_RGBA(255, 255, 255, 50) : C_RGBA(0, 0, 0, 45));
         c_circle(&win, 32, y + 9, 6, dot);
@@ -515,29 +501,6 @@ static void draw_unsigned_question(void) {
         if (c_button(&win, &ui, x + cw - 24 - b2, by, b2, 34, "Install Anyway", 0) && ready) { unsigned_asked = 0; go_password(0); }
     }
     ui.key = 0;
-}
-
-static void draw_password(int x, int w) {
-    int y = 34;
-    c_text(&win, x, y, c_tr(need_new_pw ? "Choose a password" : "Your password, please"), C_FONT_LARGE, c_theme.text);
-    y += 44;
-    y += c_text_wrap(&win, x, y, w, c_tr(need_new_pw ?
-        "Colibri only lets programs be installed with the sudo password. There is none yet -- choose one now (you will need it for sudo in the Terminal, too)." :
-        uninstalling ? "Removing a program needs the sudo password." : "Installing a new program needs the sudo password."),
-        C_FONT_NORMAL, c_theme.text_dim) + 20;
-    if (c_password_field(&win, &ui, 1, x, y, w, pw, sizeof(pw), "Password")) {
-        if (need_new_pw) ui.focus = 2; else try_password();
-    }
-    y += 50;
-    if (need_new_pw && c_password_field(&win, &ui, 2, x, y, w, pw2, sizeof(pw2), "Repeat the password")) try_password();
-    if (need_new_pw) y += 50;
-    if (pw_msg[0]) c_text(&win, x, y, pw_msg, C_FONT_NORMAL, C_RGB(230, 70, 70));
-    {
-        const char *main_label = uninstalling ? "Remove" : "Install";
-        int mw = c_button_width(main_label, 120), cw = c_button_width("Back", 100);
-        if (c_button(&win, &ui, W - 24 - mw - 12 - cw, H - 56, cw, 34, "Back", 0)) { step = S_INTRO; pw[0] = pw2[0] = pw_msg[0] = 0; }
-        if (c_button(&win, &ui, W - 24 - mw, H - 56, mw, 34, main_label, 1)) try_password();
-    }
 }
 
 static void draw_work(int x, int w) {
@@ -699,7 +662,6 @@ static void draw(void) {
         return;
     }
     if (step == S_INTRO) draw_intro(x, w);
-    else if (step == S_PASSWORD) draw_password(x, w);
     else if (step == S_WORK) draw_work(x, w);
     else if (step == S_DONE) draw_done(x, w);
     else draw_problem(x, w);

@@ -58,6 +58,7 @@
 #include "compositor.c"
 #include "forcequit.c"
 #include "capture.c"
+#include "ask.c"
 #include "guard.c"
 #include "reset.c"
 #include "main.c"

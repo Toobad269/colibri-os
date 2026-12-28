@@ -29,7 +29,6 @@ static CUi ui;
 static CWindow rw;                      /* the full-screen panel */
 static CUi rui;
 static void (*panel_draw)(void);        /* what is open in it, 0 = nothing */
-static char panel_pw[64];
 static const char *panel_msg;
 static int section;
 static int scroll, page_h;              /* the page scrolls (the wheel) when it is taller than the window */
@@ -200,14 +199,11 @@ static void panel_open(void (*draw)(void)) {
     if (c_window_open(&rw, i.screen_w, i.screen_h, "Settings", WINDOW_PANEL | WINDOW_TRANSPARENT) < 0) return;
     c_window_move(&rw, 0, 0);
     memset(&rui, 0, sizeof(rui));
-    memset(panel_pw, 0, sizeof(panel_pw));
     panel_msg = 0;
-    rui.focus = 50;
     panel_draw = draw;
 }
 
 static void panel_close(void) {
-    memset(panel_pw, 0, sizeof(panel_pw));
     c_window_close(&rw);
     panel_draw = 0;
 }
@@ -234,29 +230,18 @@ static void panel_card(int h, const char *title, int *x, int *y) {
     *y += PANEL_HEAD;
 }
 
-/* The lower end of the window: the password (when there is one), what went wrong, Cancel and
-   the one button. 1 = pressed, and the password was right (the program may use sudo now) */
-static int panel_has_password(void) { return c_sudo(0, 0) != 1; }       /* 1 = no password set */
-static int panel_end_height(void) {
-    return (panel_has_password() ? 44 : 0) + (panel_msg ? c_font_height(C_FONT_NORMAL) + 10 : 0) + 32 + 26;
-}
+/* The lower end of the window: what went wrong, Cancel and the one button. 1 = pressed, and the person may
+   (when there is a password, the system asks for it in its own window: c_sudo_window) */
+static int panel_end_height(void) { return (panel_msg ? c_font_height(C_FONT_NORMAL) + 10 : 0) + 32 + 26; }
 static int panel_end(int x, int y, const char *button) {
-    int has_pw = panel_has_password(), inner = RD_W - 56, r = 0, esc = rui.key == K_ESC;   /* (the password field takes the key) */
-    if (has_pw) {
-        if (c_password_field(&rw, &rui, 50, x, y, inner, panel_pw, sizeof(panel_pw), "Your password")) rui.key = K_ENTER;
-        y += 44;
-    }
+    int inner = RD_W - 56, r;
     if (panel_msg) { c_text(&rw, x, y, panel_msg, C_FONT_NORMAL, C_COLOR_BAD); y += c_font_height(C_FONT_NORMAL) + 10; }
-    if (c_button(&rw, &rui, x + inner - 170 - 12 - 110, y, 110, 32, "Cancel", 0) || esc) { panel_close(); return 0; }
+    if (c_button(&rw, &rui, x + inner - 170 - 12 - 110, y, 110, 32, "Cancel", 0) || rui.key == K_ESC) { panel_close(); return 0; }
     if (!c_button(&rw, &rui, x + inner - 170, y, 170, 32, button, 1) && rui.key != K_ENTER) return 0;
     rui.key = 0;
-    if (has_pw) {
-        if (!panel_pw[0]) { panel_msg = "Type your password first."; return 0; }
-        r = c_sudo(panel_pw, 0);
-        memset(panel_pw, 0, sizeof(panel_pw));
-    }
-    panel_msg = r < 0 ? c_sudo_text(r) : 0;
-    return r >= 0;
+    panel_msg = 0;
+    r = c_sudo(0, 0);
+    return r == 0 || r == 1 || c_sudo_window(button, "Changing the system needs the sudo password.") == 1;      /* (1 = there is no password) */
 }
 
 /* Autostart & Services: what runs for others (kernel/services.c: each package's service.txt), and the programs
@@ -450,7 +435,6 @@ static void reset_draw(void) {
    Adding someone, a new password and deleting happen in a window of their own
    (user_dialog) that waits until it is done, like Open and Save. */
 static char u_name[40];                 /* the user of the page of their own */
-static char u_sudo_pw[130];
 static const char *u_msg;
 static int u_msg_bad;
 
@@ -530,8 +514,8 @@ enum { UD_ADD, UD_PASSWORD, UD_DELETE };
 static struct {
     CWindow w;
     CUi ui;
-    int mode, result, colour, admin, keep_files, enter, locked, own;   /* own: one's own password, without sudo: the old one */
-    char name[40], pw[130], pw2[130], sudo_pw[130];
+    int mode, result, colour, admin, keep_files, enter, own;   /* own: one's own password, without sudo: the old one */
+    char name[40], pw[130], pw2[130], old_pw[130];
     const char *msg;
 } ud;
 
@@ -545,34 +529,21 @@ static int ud_field_row(int x, int y, int w, int i, const char *label, int id, c
 static int ud_caption(int x, int y, int w, const char *t, CColor c) {
     return y + 6 + c_text_wrap(&ud.w, x + 4, y + 6, w - 8, c_tr(t), C_FONT_NORMAL, c) + 14;
 }
-/* the password of someone who may use sudo, when Settings may not yet */
-static int ud_sudo_group(int x, int y, int w) {
-    if (!ud.locked) return y;
-    if (ud.own) {                                       /* one's own password: the old one, no administrator */
-        y = c_group(&ud.w, x, y, w, "CURRENT PASSWORD", 1);
-        y = ud_field_row(x, y, w, 0, "Password", 4, ud.sudo_pw, sizeof(ud.sudo_pw), "The one you sign in with now", 1);
-        return y + 20;
-    }
-    y = c_group(&ud.w, x, y, w, "ADMINISTRATOR", 1);
-    y = ud_field_row(x, y, w, 0, "Password", 4, ud.sudo_pw, sizeof(ud.sudo_pw), "Of someone who may use sudo", 1);
-    return y + 20;
+/* one's own password, without sudo: the old one first (the kernel checks it: kernel/sudo.c) */
+static void ud_old_group(int x, int y, int w) {
+    if (!ud.own) return;
+    y = c_group(&ud.w, x, y, w, "CURRENT PASSWORD", 1);
+    ud_field_row(x, y, w, 0, "Password", 4, ud.old_pw, sizeof(ud.old_pw), "The one you sign in with now", 1);
 }
-/* sudo first, when it is asked: 1 = may go on */
+/* 1 = may go on: the system asks for the password of someone who may use sudo */
 static int ud_sudo_ok(void) {
-    int r;
-    if (!ud.locked) return 1;
-    if (!ud.sudo_pw[0]) { ud.msg = "Type the password of an administrator first."; ud.ui.focus = 4; return 0; }
-    r = c_sudo(ud.sudo_pw, 0);
-    memset(ud.sudo_pw, 0, sizeof(ud.sudo_pw));
-    if (r < 0) { ud.msg = c_sudo_text(r); ud.ui.focus = 4; return 0; }
-    ud.locked = 0;
-    return 1;
+    return !u_locked() || c_sudo_window("Change the users", "It needs the password of someone who may use sudo.") == 1;
 }
 /* how tall the window is (it fits a screen 800 high, with the bars): the person on top, the mode's groups,
-   the password of an administrator when it is asked, the bar */
-static int ud_height(int mode, int locked) {
+   the old password when it is asked, the bar */
+static int ud_height(int mode, int own) {
     int h = mode == UD_ADD ? 450 : mode == UD_PASSWORD ? 380 : 320;
-    return h + (locked ? 90 : 0) + UD_BAR;
+    return h + (own ? 90 : 0) + UD_BAR;
 }
 
 static void ud_add(int x, int y, int w) {
@@ -587,7 +558,6 @@ static void ud_add(int x, int y, int w) {
     c_switch(&ud.w, &ud.ui, x + w - 64, y + (C_ROW_H - 28) / 2, &ud.admin);
     y = ud_caption(x, y + C_ROW_H, w, ud.admin ? "May use sudo: install apps, change the system and the other users."
                                                : "Gets their own Desktop, Documents and Downloads. Cannot change the system.", c_theme.text_dim);
-    ud_sudo_group(x, y, w);
     if (ud.result != 1) return;                                     /* (the button: below, in the bar) */
     ud.result = -1;
     if (!ud.name[0]) { ud.msg = "Type a name."; ud.ui.focus = 1; return; }
@@ -606,15 +576,15 @@ static void ud_password(int x, int y, int w) {
     y = ud_field_row(x, y, w, 0, "Password", 2, ud.pw, sizeof(ud.pw), "At least 4 characters", 1);
     y = ud_field_row(x, y, w, 1, "Verify", 3, ud.pw2, sizeof(ud.pw2), "The password again", 1);
     y = ud_caption(x, y, w, "Leave both empty for no password: then the account signs in without one.", c_theme.text_dim);
-    ud_sudo_group(x, y, w);
+    ud_old_group(x, y, w);
     if (ud.result != 1) return;
     ud.result = -1;
     if (strcmp(ud.pw, ud.pw2)) { ud.msg = "The two passwords are not the same."; ud.ui.focus = 3; return; }
     if (ud.pw[0] && strlen(ud.pw) < 4) { ud.msg = "The password needs at least 4 characters."; ud.ui.focus = 2; return; }
     if (ud.own) {                                       /* (the kernel checks the old one: kernel/sudo.c) */
         if (!ud.pw[0]) { ud.msg = "Type a new password: without sudo it cannot be taken away."; ud.ui.focus = 2; return; }
-        r = c_sudo(ud.sudo_pw[0] ? ud.sudo_pw : 0, ud.pw);
-        memset(ud.sudo_pw, 0, sizeof(ud.sudo_pw));
+        r = c_sudo(ud.old_pw[0] ? ud.old_pw : 0, ud.pw);
+        memset(ud.old_pw, 0, sizeof(ud.old_pw));
         if (r < 0) { ud.msg = r == -C_EINVAL ? "The password needs at least 4 characters." : c_sudo_text(r); ud.ui.focus = 4; return; }
         ud.result = 1;
         return;
@@ -635,7 +605,6 @@ static void ud_delete(int x, int y, int w) {
                                               : "The account goes, and all files in /users/%s with it -- for good."), ud.name);
     y += C_ROW_H + 6;
     y += c_text_wrap(&ud.w, x + 4, y, w - 8, t, C_FONT_NORMAL, ud.keep_files ? c_theme.text_dim : C_COLOR_BAD) + 20;
-    ud_sudo_group(x, y, w);
     if (ud.result != 1) return;
     ud.result = -1;
     if (!ud_sudo_ok()) return;
@@ -692,19 +661,18 @@ static void ud_frame(void) {
 /* Open it and wait until it is done: 1 = done (added, changed, deleted), 0 = cancelled */
 static int user_dialog(int mode, const char *name) {
     static const char *const titles[] = {"New User", "Change Password", "Delete User"};
-    static const int order[3][4] = {{1, 2, 3, 4}, {2, 3, 4, 0}, {4, 0, 0, 0}};     /* Tab goes through the fields */
+    static const int order[3][4] = {{1, 2, 3, 0}, {2, 3, 4, 0}, {0, 0, 0, 0}};     /* Tab goes through the fields */
     CEvent e;
     memset(&ud, 0, sizeof(ud));
     ud.mode = mode;
-    ud.locked = u_locked();
     if (name) snprintf(ud.name, sizeof(ud.name), "%s", name);
-    if (mode == UD_PASSWORD && ud.locked) {             /* one's own password needs no administrator, only the old one */
+    if (mode == UD_PASSWORD && u_locked()) {             /* one's own password needs no administrator, only the old one */
         char me[40];
         ud.own = c_whoami(me, sizeof(me)) == 0 && !strcasecmp(me, ud.name);
     }
     ud.colour = mode == UD_ADD ? 0 : u_colour(ud.name);
-    if (c_window_open(&ud.w, UD_W, ud_height(mode, ud.locked), titles[mode], WINDOW_TRANSPARENT) < 0) return 0;
-    ud.ui.focus = mode == UD_DELETE ? (ud.locked ? 4 : 0) : order[mode][0];
+    if (c_window_open(&ud.w, UD_W, ud_height(mode, ud.own), titles[mode], WINDOW_TRANSPARENT) < 0) return 0;
+    ud.ui.focus = order[mode][0];
     ud.result = -1;
     c_dialog_begin();
     for (;;) {
@@ -718,7 +686,7 @@ static int user_dialog(int mode, const char *name) {
         if (e.type == EV_KEY && e.key == K_ENTER) { ud.enter = 1; continue; }
         if (e.type == EV_KEY && e.key == K_TAB) {
             int n = 0, at = 0;
-            while (n < 4 && order[mode][n] && (order[mode][n] != 4 || ud.locked)) n++;
+            while (n < 4 && order[mode][n] && (order[mode][n] != 4 || ud.own)) n++;
             for (int i = 0; i < n; i++) if (order[mode][i] == ud.ui.focus) at = i;
             if (n) ud.ui.focus = order[mode][(at + ((e.mods & MOD_SHIFT) ? n - 1 : 1)) % n];
             continue;
@@ -727,7 +695,7 @@ static int user_dialog(int mode, const char *name) {
     }
     memset(ud.pw, 0, sizeof(ud.pw));
     memset(ud.pw2, 0, sizeof(ud.pw2));
-    memset(ud.sudo_pw, 0, sizeof(ud.sudo_pw));
+    memset(ud.old_pw, 0, sizeof(ud.old_pw));
     c_window_close(&ud.w);
     c_dialog_end();
     c_theme_load();
@@ -766,8 +734,7 @@ static int users_list_page(int y) {
         if (hover && ui.clicked) {
             snprintf(u_name, sizeof(u_name), "%s", u[i].name);
             sub = 1; sub_title = u_name; u_say(0, 0);
-            memset(u_sudo_pw, 0, sizeof(u_sudo_pw));
-            ui.focus = u_locked() ? 60 : 0;
+            ui.focus = 0;
         }
     }
     y = sy + n * U_ROW + 14;
@@ -787,21 +754,16 @@ static int u_find(CUser *me) {
     return 0;
 }
 
-/* locked: a card that asks for the password of someone who may use sudo. 1 = may change things */
+/* locked: a card with a button; the system then asks for the password of someone who may use sudo. 1 = may change things */
 static int u_unlock_card(int *y) {
-    int r, enter, fw = CW - 32 - 110 - 12, fh = c_font_height(C_FONT_NORMAL);
+    int fh = c_font_height(C_FONT_NORMAL);
     if (!u_locked()) return 1;
-    c_round_rect(&win, CX, *y, CW, 104, 12, c_theme.surface);
-    c_draw_glyph(&win, CX + 16, *y + 13, 18, C_SYM_LOCK, c_theme.text_dim);
-    c_text(&win, CX + 42, *y + 12 + (18 - fh) / 2 + 1, c_tr("Changes need the password of someone who may use sudo."), C_FONT_NORMAL, c_theme.text_dim);
-    enter = c_password_field(&win, &ui, 60, CX + 16, *y + 52, fw, u_sudo_pw, sizeof(u_sudo_pw), "Password");
-    if (c_button(&win, &ui, CX + CW - 16 - 110, *y + 54, 110, 32, "Unlock", 1) || enter) {
-        r = c_sudo(u_sudo_pw, 0);
-        memset(u_sudo_pw, 0, sizeof(u_sudo_pw));
-        u_say(r < 0 ? c_sudo_text(r) : 0, r < 0);
-        if (r == 0) ui.focus = 0;
-    }
-    *y += 104 + 20;
+    c_round_rect(&win, CX, *y, CW, 56, 12, c_theme.surface);
+    c_draw_glyph(&win, CX + 16, *y + 19, 18, C_SYM_LOCK, c_theme.text_dim);
+    c_text_wrap(&win, CX + 42, *y + 28 - fh, CW - 42 - 16 - 110 - 12, c_tr("Changes need the password of someone who may use sudo."), C_FONT_NORMAL, c_theme.text_dim);
+    if (c_button(&win, &ui, CX + CW - 16 - 110, *y + 12, 110, 32, "Unlock", 1))
+        c_sudo_window("Change the users", "It needs the password of someone who may use sudo.");
+    *y += 56 + 20;
     return 0;
 }
 

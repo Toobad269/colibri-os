@@ -450,3 +450,13 @@ Big files, files over SSH, the internet for Linux programs, and a more even look
 - Files keep their change time, also after a restart.
 - Virtual Bird 1.2; the Java Development Kit and Maven as runtimes.
 - gpu-glass starts the graphics card itself and gives up on a job the card does not finish within 3 s.
+
+## 0.9.9.9
+
+- Windows of the system carry a seal: a green check mark and "Colibri" at the right of the title bar. The kernel
+  draws it, programs cannot. The Terminal and the browser have none, because they show other people's text.
+- Only parts of the system can open windows without a title bar. A program that asks for one gets a normal window.
+- The sudo password is asked by the system only, in a window of its own that lies over everything. The app never
+  sees the password. The window says which program asks and shows your PC's secret sign (two animals and a picture),
+  which no program can read. If the sign is missing, the window is fake. The Installer and Settings use the same
+  window; `sudo` in the Terminal still asks there.

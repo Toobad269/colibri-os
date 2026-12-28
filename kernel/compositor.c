@@ -37,6 +37,7 @@ typedef struct {
     int for_pid;                    /* shows the work of this program (a Wayland client ...), 0 = its own */
     u32 *cur_px;                    /* its own mouse pointer over its content (0 = Colibri's): w x h points, tip */
     int cur_w, cur_h, cur_hx, cur_hy;
+    int sealed;                     /* a window of the system: the title bar shows Colibri's seal */
     int cur_shape;                  /* ... or one of Colibri's over it (C_POINTER_TEXT ...), 0 = the arrow */
 } Window;
 
@@ -114,9 +115,10 @@ static void draw_fs_title(void);
 static int is_frameless(Window *w) { return (w->flags & FRAMELESS) != 0; }
 static int top_h(Window *w) { return is_frameless(w) ? 0 : TITLE_H; }
 /* layers: 0 desktop, 1 apps, 2 taskbar/panels, 3 overlays (over everything, even a
-   full-screen game; clicks go through them -- window_at looks at 0..2 only) */
+   full-screen game; clicks go through them) and the password window */
+static int is_ask(Window *w) { return w->pid == sudo_ask_pid(); }     /* the system's password window: over everything */
 static int layer(Window *w) {
-    return (w->flags & WINDOW_OVERLAY) ? 3 : (w->flags & WINDOW_BACKGROUND) ? 0 : (w->flags & WINDOW_PANEL) ? 2 : 1;
+    return (w->flags & WINDOW_OVERLAY) || is_ask(w) ? 3 : (w->flags & WINDOW_BACKGROUND) ? 0 : (w->flags & WINDOW_PANEL) ? 2 : 1;
 }
 static int panel_radius(Window *w) { return w->h <= 40 || (w->w >= screen_w && w->h >= screen_h) ? 0 : 22; }   /* full screen: square */
 /* A see-through panel over the whole screen (Settings darkens everything
@@ -740,8 +742,14 @@ static int bring_to_front(int id) {
     return 0;
 }
 
+static int ask_window(void) {               /* the system's password window, -1 = none */
+    for (int i = 0, pid = sudo_ask_pid(); pid > 0 && i < MAX_WINDOWS; i++)
+        if (windows[i].used && windows[i].pid == pid && !windows[i].hidden) return i;
+    return -1;
+}
 static int topmost(void) {
-    int i;
+    int i = ask_window();
+    if (i >= 0) return i;
     for (i = order_n - 1; i >= 0; i--) if (!windows[order[i]].hidden && !is_frameless(&windows[order[i]])) return order[i];
     return -1;
 }
@@ -839,15 +847,22 @@ static void fullscreen_turn(int id, int on, int asked);
 /* A panel as big as the screen covers everything, and nothing of the system is left to get away from it: only
    the system's own programs may have one (the lock of Settings' questions too). Any other gets full screen, with
    the system's ways out. */
-static int may_cover_screen(int pid) { return process_path_starts(pid, "/system/core/") || process_path_starts(pid, "/apps/settings/"); }
+static int part_of_system(int pid) { return process_path_starts(pid, "/system/core/") || process_path_starts(pid, "/apps/settings/"); }
+/* Whose windows carry the seal. Not the Wayland app: what it shows comes from other programs. The Terminal and
+   the browser are Colibri's too, but show other people's text: no seal either. */
+static int may_have_seal(int pid) { return part_of_system(pid) && !process_path_starts(pid, "/system/core/wayland/"); }
 
 int window_create(int pid, int width, int height, const char *title, u64 *user_buf) {
     int id, flags = width & 0x7FFF0000, old = topmost(), n, had_panels = has_panels();
     Window *w;
     width &= 0xFFFF;
-    if ((flags & WINDOW_PANEL) && width >= screen_w && height >= screen_h && !may_cover_screen(pid)) {
+    if ((flags & WINDOW_PANEL) && width >= screen_w && height >= screen_h && !part_of_system(pid)) {
         flags = (flags & ~WINDOW_PANEL) | WINDOW_FULLSCREEN;
         klog("A program that may not cover the screen opened a panel as big as it: full screen instead (%s)", title);
+    }
+    if ((flags & FRAMELESS) && !part_of_system(pid)) {      /* without a title bar it could imitate a window of the system */
+        flags &= ~FRAMELESS;
+        klog("Only parts of the system have windows without a title bar: this one gets one (%s)", title);
     }
     if ((flags & WINDOW_FULLSCREEN) && (flags & FRAMELESS)) return -C_EINVAL;
     if (flags & WINDOW_FULLSCREEN) {
@@ -864,6 +879,7 @@ int window_create(int pid, int width, int height, const char *title, u64 *user_b
     w->used = 1;
     w->pid = pid;
     w->flags = flags;
+    w->sealed = !(flags & FRAMELESS) && may_have_seal(pid);
     w->w = width;
     w->h = height;
     for (n = 0; title[n] && n < 63; n++) w->title[n] = title[n];
@@ -1172,6 +1188,11 @@ int windows_list(CWindowInfo *list, int max) {
     return n;
 }
 
+/* the program that waits for the password was clicked: here is what it waits for */
+void compositor_ask_front(void) {
+    if (ask_window() >= 0) window_action(ask_window(), WA_ACTIVATE);
+}
+
 int window_action(int id, int action) {
     Window *w;
     int old = topmost();
@@ -1184,6 +1205,7 @@ int window_action(int id, int action) {
         key_focus = -1;
         notify_focus(old, id);
     } else if (action == WA_MINIMIZE) {
+        if (is_ask(w)) return -C_EPERM;                 /* (it is not in the dock: nobody would find it again) */
         if (!w->hidden) { w->anim = ANIM_MINIMIZE; w->anim_start = ticks; anim_running = 1; }
         w->hidden = 1;
         notify_focus(old, topmost());
@@ -1241,6 +1263,18 @@ static void draw_frameless_at(Window *w, int X, int Y, int sc) {
             gfx_fill(X + r, GY + 1, W - 2 * r, 1, cfg_dark ? RGBA(255, 255, 255, 20) : RGBA(255, 255, 255, 110));  /* light edge */
         } else gfx_fill(X, Y + H - 1, W, 1, cfg_dark ? RGBA(255, 255, 255, 18) : RGBA(0, 0, 0, 20));
     }
+}
+
+/* Colibri's seal, at the right of the title bar: this window belongs to the system. Programs draw below the title
+   bar and nowhere else, and every window of theirs has one (window_create), so they cannot paint it. */
+static void draw_seal(int X, int Y, int W, int title_w, int light) {
+    static const char name[] = "Colibri";
+    int tw = text_width(name, FONT_NORMAL), with_name = (W - title_w) / 2 > tw + 60;
+    int cx = (X + W - 24 - (with_name ? tw + 8 : 0)) * 256 + 128, cy = (Y + 20) * 256 + 128;
+    gfx_disc(cx, cy, 8 * 256, RGB(20, 160, 146));
+    gfx_line(cx - 920, cy + 40, cx - 260, cy + 700, 430, RGB(255, 255, 255));
+    gfx_line(cx - 260, cy + 700, cx + 940, cy - 640, 430, RGB(255, 255, 255));
+    if (with_name) gfx_text(X + W - 12 - tw, Y + 20 - font_height(FONT_NORMAL) / 2, name, FONT_NORMAL, light ? RGB(255, 255, 255) : text_gray());
 }
 
 /* The three window buttons: close (x), minimise (-), full screen (+).
@@ -1317,6 +1351,7 @@ static void draw_window_at(Window *w, int active, int X, int Y, int sc) {
     tw = text_width(w->title, FONT_BOLD);
     gfx_text(X + (W - tw) / 2, Y + 11, w->title, FONT_BOLD,
              title_light ? (active ? RGB(255, 255, 255) : RGBA(255, 255, 255, 170)) : active ? text_color() : text_gray());
+    if (w->sealed) draw_seal(X, Y, W, tw, title_light);
     /* grip for resizing */
     if (w->flags & WINDOW_RESIZABLE) {
         for (i = 0; i < 3; i++)
@@ -2245,11 +2280,11 @@ static void compose(void) {
 /* Is (x, y) on the edge of a resizable window? Returns the window and the edges. */
 static int window_edge_at(int x, int y, int *edges) {
     int i, k;
-    for (k = 2; k >= 0; k--)
+    for (k = 3; k >= 0; k--)
         for (i = order_n - 1; i >= 0; i--) {
             Window *w = &windows[order[i]];
             int oh, e = 0;
-            if (w->hidden || w->waiting || layer(w) != k || fs_panel_dy(w)) continue;
+            if (w->hidden || w->waiting || (w->flags & WINDOW_OVERLAY) || layer(w) != k || fs_panel_dy(w)) continue;
             oh = window_outer_h(w);
             if (x < w->x - EDGE_OUT || x >= w->x + w->w + EDGE_OUT || y < w->y - EDGE_OUT || y >= w->y + oh + EDGE_OUT) continue;
             if (is_frameless(w) || !(w->flags & WINDOW_RESIZABLE) || w->fullscreen) return -1;   /* the top window here cannot be resized */
@@ -2306,10 +2341,10 @@ static void resize_follow(int final) {
 
 static int window_at(int x, int y) {
     int i, k;
-    for (k = 2; k >= 0; k--)
+    for (k = 3; k >= 0; k--)
         for (i = order_n - 1; i >= 0; i--) {
             Window *w = &windows[order[i]];
-            if (w->hidden || w->waiting || layer(w) != k || fs_panel_dy(w)) continue;    /* (a hidden menu bar/dock: not there) */
+            if (w->hidden || w->waiting || (w->flags & WINDOW_OVERLAY) || layer(w) != k || fs_panel_dy(w)) continue;    /* (a hidden menu bar/dock: not there) */
             if (x >= w->x && x < w->x + w->w && y >= w->y + w->glass_top && y < w->y + window_outer_h(w)) return order[i];
         }
     return -1;
@@ -2569,6 +2604,7 @@ static void mouse_down(void) {
             if (ly >= 8 && ly < 28 && lx >= 10 && k < 3 && lx < 10 + 3 * 22) {
                 if (k == 0) {                                   /* close */
                     send_to_window(id, EV_CLOSE, 0, 0);
+                } else if (k == 1 && is_ask(w)) {               /* (not in the dock: it would be lost) */
                 } else if (k == 1) {                            /* hide */
                     w->hidden = 1;
                     w->anim = ANIM_MINIMIZE;
@@ -2772,7 +2808,7 @@ static void handle_key(InputEvent *e) {
 
 /* The window that has the keyboard: the one asked for, else the top one, else the desktop */
 static int key_window(void) {
-    int id = key_focus >= 0 && windows[key_focus].used ? key_focus : topmost();
+    int id = ask_window() >= 0 ? ask_window() : key_focus >= 0 && windows[key_focus].used ? key_focus : topmost();
     if (id < 0)                                     /* no app window: the desktop (or the setup) gets the keys */
         for (int i = 0; i < MAX_WINDOWS; i++) if (windows[i].used && (windows[i].flags & WINDOW_BACKGROUND)) { id = i; break; }
     return id;

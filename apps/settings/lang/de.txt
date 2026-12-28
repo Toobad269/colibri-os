@@ -612,3 +612,11 @@ Automatic
 = Automatisch
 plays now
 = spielt gerade
+
+# --- The system's password window: what for
+Changing the system needs the sudo password.
+= Um das System zu ändern, brauchst du das sudo-Passwort.
+Change the users
+= Benutzer ändern
+It needs the password of someone who may use sudo.
+= Dafür brauchst du das Passwort von jemandem mit sudo-Recht.

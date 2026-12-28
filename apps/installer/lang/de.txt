@@ -62,22 +62,14 @@ Version %s is installed already -- it will be replaced.
 = %s ist schon installiert – es wird ersetzt.
 
 # --- Password
-Choose a password
-= Wähle ein Passwort
-Your password, please
-= Dein Passwort, bitte
-Colibri only lets programs be installed with the sudo password. There is none yet -- choose one now (you will need it for sudo in the Terminal, too).
-= Colibri installiert Programme nur mit dem sudo-Passwort. Es gibt noch keins – wähle jetzt eins (du brauchst es auch für sudo im Terminal).
+Install a program
+= Ein Programm installieren
+Remove a program
+= Ein Programm entfernen
 Removing a program needs the sudo password.
 = Zum Entfernen eines Programms brauchst du das sudo-Passwort.
 Installing a new program needs the sudo password.
 = Zum Installieren eines neuen Programms brauchst du das sudo-Passwort.
-Repeat the password
-= Passwort wiederholen
-At least 4 characters, please.
-= Bitte mindestens 4 Zeichen.
-The two passwords are not the same.
-= Die beiden Passwörter sind nicht gleich.
 
 # --- Work and summary
 Removing ...

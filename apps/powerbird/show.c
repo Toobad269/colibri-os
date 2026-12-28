@@ -478,18 +478,6 @@ static void backward(int *i) {
     } else if (*i > 0) go(i, *i - 1, 0);
 }
 
-/* Bring the glass look back for the editor (the SDK remembers the look of the
-   last window that was opened, and the show window has none). */
-static void restore_look(CWindow *editor) {
-    CWindow t;
-    if (!(editor->flags & WINDOW_TRANSPARENT)) return;
-    memset(&t, 0, sizeof(t));
-    if (c_window_open(&t, 8, 8, "", WINDOW_PANEL | WINDOW_TRANSPARENT) == 0) {
-        c_window_close(&t);
-        if (t.pixels != t.shown) free(t.pixels);
-    }
-}
-
 int show_run(CWindow *editor, int start) {
     CSysInfo info;
     CEvent e;
@@ -555,7 +543,7 @@ int show_run(CWindow *editor, int start) {
     }
     c_window_close(&sw);
     if (sw.pixels != sw.shown) free(sw.pixels);
-    restore_look(editor);
+    c_theme_for(editor);
     return i >= nslides ? nslides - 1 : i < 0 ? 0 : i;
 }
 

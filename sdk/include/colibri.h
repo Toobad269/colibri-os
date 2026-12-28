@@ -84,6 +84,7 @@ void c_present_changes(CWindow *win);                       /* only what changed
 /* Get an event. timeout_ms: 0 = don't wait, -1 = wait until one arrives.
    Returns 1 = event, 0 = none. */
 int c_event(CEvent *e, int timeout_ms);
+void c_theme_for(CWindow *win);              /* c_theme for this window again, after another one with a different look was open */
 /* A file number that poll() sees readable while an event waits: a program that also waits for connections
    or pipes (a server) waits for all of them at once, then takes the events with c_event(e, 0). */
 int c_event_fd(void);
@@ -190,7 +191,7 @@ int c_scrollbar(CWindow *win, CUi *ui, int x, int y, int w, int h, long total, l
 int c_textfield(CWindow *win, CUi *ui, int id, int x, int y, int w, char *text, int max, const char *placeholder);
 /* The same for passwords: shows only dots */
 int c_password_field(CWindow *win, CUi *ui, int id, int x, int y, int w, char *text, int max, const char *placeholder);
-int c_sudo_window(const char *title, const char *text);   /* the system's password window (own window, in front): 1 = may, 3 = cancelled */
+int c_sudo_window(const char *title, const char *text);   /* the system's password window: the app never sees the password. 1 = may, 3 = cancelled */
 int c_ask_window(const char *title, const char *text, const char *yes, const char *no);   /* a question in its own window (c_ask uses it for the desktop and bars) */
 
 /* Context menu (right click). Use it like this:

@@ -179,6 +179,19 @@ enum { C_CLIPBOARD_SET, C_CLIPBOARD_GET };      /* GET: -> the whole length, eve
 #define SYS_WINDOW_FOR      600 /* (window, pid): the window shows that program's work (the Wayland app for Firefox ...): the dock counts it as that program's app */
 #define SYS_CURSOR_IMAGE    599 /* (window, pixels, w | h << 16, hx | hy << 16): its own mouse pointer over it; pixels 0: one of Colibri's (w = C_POINTER_..., 0 = the arrow) */
 
+#define SYS_SUDO_ASK        601 /* (C_SUDO_ASK_..., a): the system's password window (kernel/ask.c); programs use c_sudo_window */
+enum { C_SUDO_ASK_START,        /* (CSudoAsk *: title, text) every program: may I use sudo? */
+       C_SUDO_ASK_STATE,        /* (1 = bring its window to the front) -> C_SUDO_ASKING, C_SUDO_YES, C_SUDO_NO */
+       C_SUDO_ASK_GET,          /* (CSudoAsk *) only /system/core/password: the question */
+       C_SUDO_ASK_ANSWER };     /* (password, 0 = cancelled) only /system/core/password -> like SYS_SUDO */
+enum { C_SUDO_ASKING, C_SUDO_YES, C_SUDO_NO };
+typedef struct {
+    char title[128], text[320]; /* what for, in the words of the program that asks */
+    char from[128];             /* which program that is (the kernel fills it in) */
+    int first;                  /* there is no password yet: choose one */
+    unsigned sign;              /* the PC's secret sign, 0 = none */
+} CSudoAsk;
+
 /* Colibri's mouse pointers a program may choose over its window (c_cursor_shape) */
 #define C_POINTER_ARROW     0
 #define C_POINTER_LEFT_RIGHT 1
@@ -236,9 +249,9 @@ typedef struct {
 /* Window flags for SYS_WINDOW_NEW (in the upper bits of the width) */
 #define WINDOW_RESIZABLE    0x10000
 #define WINDOW_TRANSPARENT  0x20000  /* alpha in the image counts: glass shows through */
-#define WINDOW_BACKGROUND   0x40000  /* desktop: full screen, always at the bottom, no frame */
-#define WINDOW_PANEL        0x80000  /* taskbar etc.: no frame, always on top, placed with SYS_WINDOW_MOVE */
-#define WINDOW_OVERLAY      0x100000 /* game overlays: no frame, over everything (even full screen), clicks go through; SYS_WINDOW_MOVE */
+#define WINDOW_BACKGROUND   0x40000  /* desktop: full screen, always at the bottom, no frame. No frame: only for parts of the system, others get a normal window */
+#define WINDOW_PANEL        0x80000  /* taskbar etc.: no frame, always on top, placed with SYS_WINDOW_MOVE (system only) */
+#define WINDOW_OVERLAY      0x100000 /* game overlays (system only): no frame, over everything (even full screen), clicks go through; SYS_WINDOW_MOVE */
 #define WINDOW_FULLSCREEN   0x200000 /* opens in full screen (a slide show, a game, a film). The system's way out stays: the mouse
                                         at the top shows the title bar with its buttons, Win shows the dock, F11 ends it.
                                         (A program outside /system/core that opens a panel as big as the screen gets this instead.) */

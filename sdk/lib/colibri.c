@@ -414,6 +414,11 @@ void c_theme_load(void) {
     c_theme_make(&c_theme, dark, glass);
 }
 
+void c_theme_for(CWindow *win) {
+    transparent = (win->flags & WINDOW_TRANSPARENT) != 0;
+    c_theme_load();
+}
+
 /* --- Windows ------------------------------------------------------------- */
 int c_window_fullscreen(CWindow *win, int on) { return (int)c_syscall(SYS_WINDOW_ACTION, win->id, on ? WA_FULLSCREEN : WA_WINDOWED, 0, 0, 0); }
 /* The last title (English) of each window: when the language changes, c_event sends them again */

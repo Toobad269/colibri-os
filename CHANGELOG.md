@@ -14,6 +14,18 @@ Die fertigen Stick-Inhalte liegen als ZIP bei den GitHub-Releases
 Die genaue Nummer steht beim Hochfahren, in Einstellungen → General,
 im Terminal (`version`) und in der Notfall-Konsole.
 
+## 0.9.9.9 — 28.12.2026
+
+- **Fenster des Systems erkennt man jetzt am Siegel:** oben rechts in der Titelleiste steht ein grüner Haken und
+  „Colibri“. Der Kernel malt es, Programme kommen an die Titelleiste nicht heran. Terminal und Browser haben keins,
+  weil sie Text von anderen zeigen.
+- **Fenster ohne Titelleiste bekommen nur noch Teile des Systems.** Sonst könnte ein Programm eins samt Siegel malen.
+- **Das sudo-Passwort fragt nur noch das System** (/system/core/password). Die App sieht das Passwort nie mehr, sie
+  erfährt nur Ja oder Nein. Das Fenster liegt über allem, sagt welches Programm fragt, und zeigt das Geheimzeichen
+  des PCs (zwei Tiere und ein Bild). Kein Programm kann das Zeichen lesen, auch nicht mit sudo. Installer und
+  Einstellungen benutzen dasselbe Fenster. Ausnahme bleibt sudo im Terminal.
+- Neuer Test: tests/seal_test.c versucht, ein Systemfenster nachzumachen.
+
 ## 0.9.9.8 — 28.12.2026
 
 - **Wichtige Sicherheitsfixes, bitte aktualisieren.** Programme konnten an mehreren Stellen Speicher des Systems

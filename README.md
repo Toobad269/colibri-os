@@ -26,6 +26,8 @@ drives; "Replace ..." erases what is named there.
   Onyx (a Minecraft: Java Edition launcher with instances and mods; offline names for now)
 - **Several users**, each with their own files, rights and password; the system itself
   (`/system`, `/apps`, `/drivers`) changes only with `sudo`
+- **Real windows of the system** carry a seal that programs cannot paint; the password window also shows a
+  secret sign that only your PC knows
 - **All processor cores**, separate memory for every program; a program that crashes ends alone
 - **Drives:** USB sticks, NVMe SSDs and SATA drives; saving survives a power cut
 - **Updates** from a USB stick, without losing accounts, files or settings
@@ -75,7 +77,7 @@ Colibri's key: the installer shows "Checked by Colibri" and refuses one that was
 |---|---|---|---|
 | [CountBird](../../tree/package/countbird) | 2.6 | Spreadsheets made simple: formulas with SUM, AVERAGE, IF and more, formats, sorting, undo and redo - saves as .count or .csv | 0.4 MB |
 | [PageBird](../../tree/package/pagebird) | 2.8 | Write letters, homework and reports on real A4 pages: bold, italic, underline, fonts, sizes, colours, headings, lists, alignment, undo and redo | 0.3 MB |
-| [PowerBird](../../tree/package/powerbird) | 2.9 | Make presentations like the real thing: slides, text, shapes and pictures, 7 designs, 14 transitions, animations and a Designer - and show them full screen | 0.4 MB |
+| [PowerBird](../../tree/package/powerbird) | 2.9.1 | Make presentations like the real thing: slides, text, shapes and pictures, 7 designs, 14 transitions, animations and a Designer - and show them full screen | 0.4 MB |
 
 ### Tools
 

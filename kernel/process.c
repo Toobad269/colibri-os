@@ -1435,7 +1435,7 @@ static const char *user_key(int i, char *out, int max) {
     return out;
 }
 static int path_secret(const char *path) {
-    static const char *const secret[] = {PREFS_FILE, PREFS_BACKUP, USERS_FILE, OLD_KEY_FILE, WIFI_FILE, 0};
+    static const char *const secret[] = {PREFS_FILE, PREFS_BACKUP, USERS_FILE, SIGN_FILE, OLD_KEY_FILE, WIFI_FILE, 0};
     char key[96];
     for (int i = 0; secret[i]; i++) if (below(path, secret[i])) return 1;
     if (lower_eq_n(path, C_SSH_KEY_FILE, sizeof(C_SSH_KEY_FILE) - 1)) return !ssh_is_service(current->pid);
@@ -2161,6 +2161,39 @@ static i64 sys_sudo(u64 a, u64 b) {
     return ret;
 }
 
+u64 *process_sudo_until(int pid) {
+    Process *p = proc_find(pid);
+    return p ? &p->sudo_until : 0;
+}
+
+/* sudo_ask(what, a): the system's password window (ask.c) */
+static i64 sys_sudo_ask(u64 what, u64 a) {
+    CSudoAsk q;
+    char pw[130];
+    i64 ret;
+    switch (what) {
+    case C_SUDO_ASK_START:
+        if (!user_ok(a, sizeof(q))) return -C_EFAULT;
+        q = *(CSudoAsk *)a;
+        return sudo_ask_start(current->pid, current->path, &q);
+    case C_SUDO_ASK_STATE:
+        ret = sudo_ask_state(current->pid);
+        if (a && ret == C_SUDO_ASKING) compositor_ask_front();
+        return ret;
+    case C_SUDO_ASK_GET:
+        if (!user_ok(a, sizeof(q))) return -C_EFAULT;
+        ret = sudo_ask_get(current->pid, &q);
+        if (ret == 0) *(CSudoAsk *)a = q;
+        return ret;
+    case C_SUDO_ASK_ANSWER:
+        if (a && !fetch_string(a, pw, sizeof(pw))) return -C_EFAULT;
+        ret = sudo_ask_answer(current->pid, a ? pw : 0);
+        memset(pw, 0, sizeof(pw));
+        return ret;
+    }
+    return -C_EINVAL;
+}
+
 /* pref_get(key, buffer, size): one of the program's own settings */
 static i64 sys_pref_get(u64 a, u64 b, u64 c) {
     char key[48];
@@ -2329,6 +2362,7 @@ static Frame *admin_calls(Frame *f, u64 nr, u64 a, u64 b, u64 c, u64 d) {
         power_down(1);
         break;
     case SYS_SUDO: ret = sys_sudo(a, b); break;
+    case SYS_SUDO_ASK: ret = sys_sudo_ask(a, b); break;
     case SYS_POWEROFF:
         /* the taskbar (its menu) may switch off -- other programs only after sudo */
         if (!is_core_program(current, "taskbar") && !process_sudo_now()) { ret = -C_EPERM; break; }
