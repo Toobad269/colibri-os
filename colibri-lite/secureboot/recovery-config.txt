@@ -1,0 +1,16 @@
+# Colibri Lite -- config.txt for Raspberry Pi's secure-boot-recovery5 folder (rpiboot).
+# Copy it over secure-boot-recovery5/config.txt when provisioning a FINISHED device.
+# See docs/SECUREBOOT.md, step 4. Every "program_" line changes the chip FOREVER.
+
+uart_2ndstage=1
+
+# Burn the fingerprint of the boot key into the chip (OTP). From then on the device
+# starts only a bootloader and a boot.img signed with that key. IRREVERSIBLE.
+#program_pubkey=1
+
+# Switch off the chip's debug access (VideoCore JTAG) for good. Only after program_pubkey.
+# Makes failure analysis by the seller impossible. IRREVERSIBLE.
+#program_jtag_lock=1
+
+# restart the device when done
+recovery_reboot=1

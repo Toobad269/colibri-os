@@ -7,9 +7,10 @@ It starts from a USB stick and can install itself onto an SSD.
 ![The Colibri desktop](docs/bilder/schreibtisch.png)
 
 > [!WARNING]
-> **Please update to 0.9.9.8 or newer.** In 0.9.9.7 and older a program could reach the system's memory and change
-> system files without `sudo`, and a package from a stranger could pose as an app of Colibri. Until you have
-> updated, do not install or start programs from sources you do not know.
+> **Please update to 0.9.10.0 or newer.** In 0.9.9.7 and older a program could reach the system's memory and change
+> system files without `sudo`, and a package from a stranger could pose as an app of Colibri. In 0.9.9.9 and older
+> every program could change the system of a PC that has no password, and the emergency console showed private files
+> after a crash. Until you have updated, do not install or start programs from sources you do not know.
 > [Details](../../security/advisories)
 
 **This is a hobby project.** It has been tested in the QEMU emulator and on very few
@@ -223,6 +224,12 @@ OpenBSD's Wi-Fi driver, Firefox, Java, Python, Nvidia's driver) in `output/sbom.
 [OSV.dev](https://osv.dev) about the Debian packages (only their names and versions go out) and names the
 pages to look at for the others. A hole nobody has published yet is in no list: what helps there is code
 from others that is maintained, updating quickly, and programs that can do as little as possible.
+
+## Colibri Lite
+
+The folder [colibri-lite](colibri-lite) holds the complete source of the smaller sister:
+[Colibri Lite](https://github.com/Toobad269/colibri-lite), a text-only system for the Raspberry Pi 5 and
+weak PCs. It is made there; this is a copy. It has its own licence (MIT, see `colibri-lite/LICENSE`).
 
 ## Licences
 
