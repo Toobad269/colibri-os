@@ -1,0 +1,15 @@
+{
+  "id": "powerbird",
+  "name": "PowerBird",
+  "version": "2.9.1",
+  "group": "Bird Office",
+  "kind": "app",
+  "description": "Make presentations like the real thing: slides, text, shapes and pictures, 7 designs, 14 transitions, animations and a Designer - and show them full screen.",
+  "size": 389766,
+  "sha256": "528c6659dbea947fff2379ca1618f9526b31356f97a8d3118708b18e87252b9d",
+  "signed": true,
+  "needs": [],
+  "file": "POWERBIRD.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/raw/package/powerbird/POWERBIRD.COLIBRI",
+  "colibri": "0.9.10.1"
+}
