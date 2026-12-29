@@ -1,0 +1,60 @@
+# The system's password window -- German. The format: sdk/langtab.h.
+Asked by %s (/apps/%s)
+= Gefragt von %s (/apps/%s)
+Asked by %s, a part of Colibri
+= Gefragt von %s, einem Teil von Colibri
+Asked by %s
+= Gefragt von %s
+The two passwords are not the same.
+= Die zwei Passwörter sind nicht gleich.
+Repeat the password
+= Passwort wiederholen
+
+# The two pictures of the sign, and the guide that switches them on
+Your two pictures
+= Deine zwei Bilder
+Are they different? Type nothing!
+= Andere Bilder? Nichts eintippen!
+Your pictures: type the password
+= Deine Bilder: Passwort eintippen
+Others or none: type nothing!
+= Andere oder keine: nichts eintippen!
+Step %d of 3
+= Schritt %d von 3
+Two pictures against fakes
+= Zwei Bilder gegen Fälschungen
+A virus can imitate the window that asks for your password.
+= Ein Virus kann das Fenster nachmachen, das nach deinem Passwort fragt.
+So Colibri shows two secret pictures in the real window. The virus does not know them.
+= Darum zeigt Colibri im echten Fenster zwei geheime Bilder. Der Virus kennt sie nicht.
+Remember these two pictures
+= Merk dir diese zwei Bilder
+From now on they are in every real password window.
+= Ab jetzt sind sie in jedem echten Passwort-Fenster.
+Show them to nobody.
+= Zeig sie niemandem.
+Other Pictures
+= Andere Bilder
+Which window is real?
+= Welches Fenster ist echt?
+Click the one with your pictures.
+= Klick auf das mit deinen Bildern.
+No, those are not your pictures. Look at them again.
+= Nein, das sind nicht deine Bilder. Schau sie dir noch mal an.
+Done, the pictures are on
+= Fertig, die Bilder sind an
+Switch Off
+= Ausschalten
+The pictures are off
+= Die Bilder sind aus
+A real password window has the green check mark and "Colibri" at the top right. Look there before you type.
+= Ein echtes Passwort-Fenster hat oben rechts den grünen Haken und „Colibri“. Schau dort hin, bevor du tippst.
+That could not be saved.
+= Das ließ sich nicht speichern.
+
+No password on this PC. Better choose one now:
+= Dieser PC hat kein Passwort. Wähle am besten jetzt eins:
+New password
+= Neues Passwort
+Allow Without Password
+= Ohne Passwort erlauben
