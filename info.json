@@ -1,0 +1,17 @@
+{
+  "id": "jdk-21",
+  "name": "Java 21 Development Kit",
+  "version": "21.0.13-1",
+  "group": "Runtimes",
+  "kind": "runtime",
+  "description": "Java 21 with its compiler and tools (javac, jar, jshell ...), for making Java programs, e.g. in Virtual Bird or with Maven. Official Temurin build for Linux (glibc), running on Colibri's Linux layer.",
+  "size": 222110240,
+  "sha256": "1efa35c9840f199e948db4a804b2250fc1d26d84386bb2217801ad7f9502ecc8",
+  "signed": true,
+  "needs": [
+    "linux"
+  ],
+  "file": "JDK-21.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/releases/download/v0.9.10.1/JDK-21.COLIBRI",
+  "colibri": "0.9.10.1"
+}
