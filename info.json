@@ -1,0 +1,15 @@
+{
+  "id": "pagebird",
+  "name": "PageBird",
+  "version": "2.8",
+  "group": "Bird Office",
+  "kind": "app",
+  "description": "Write letters, homework and reports on real A4 pages: bold, italic, underline, fonts, sizes, colours, headings, lists, alignment, undo and redo.",
+  "size": 329894,
+  "sha256": "490caccd59939ffe0a1338a43e20ff4c90e05d626e0e2fbebc649167297dc90b",
+  "signed": true,
+  "needs": [],
+  "file": "PAGEBIRD.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/raw/package/pagebird/PAGEBIRD.COLIBRI",
+  "colibri": "0.9.10.1"
+}
