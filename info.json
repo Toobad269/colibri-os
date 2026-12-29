@@ -1,0 +1,18 @@
+{
+  "id": "maven",
+  "name": "Maven",
+  "version": "3.10.3-1",
+  "group": "Runtimes",
+  "kind": "runtime",
+  "description": "Apache Maven 3.10, the build tool for Java projects (pom.xml): mvn in the Terminal and in Virtual Bird. Needs a Java Development Kit, which is downloaded too.",
+  "size": 10705593,
+  "sha256": "91d2bea5ac4e29ed5d227e13746a923cc964f899509863b760bef90a91c4ff18",
+  "signed": true,
+  "needs": [
+    "linux",
+    "jdk"
+  ],
+  "file": "MAVEN.COLIBRI",
+  "url": "https://github.com/Toobad269/colibri-os/raw/package/maven/MAVEN.COLIBRI",
+  "colibri": "0.9.10.1"
+}
