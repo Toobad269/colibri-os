@@ -5,18 +5,19 @@
      - its title bar has Colibri's seal. The kernel draws title bars, and it draws the seal only for
        parts of the system (compositor.c, draw_seal). Windows without a title bar are for the system
        only, so nobody can paint one.
-     - it shows the PC's secret sign. A program in full screen can paint a whole false screen, title
-       bars too -- but it does not know the sign: it lies in SIGN_FILE, which no program can read, not
-       even with sudo (process.c, path_secret), and only this one program gets it from here.
-   A sign helps only who knows it: the desktop shows it once by itself, right after the setup (or the first start
-   of a Colibri that has it), before anything asks for a password. Settings > Security shows it again.
+     - if switched on (Settings > Security), it shows the PC's secret sign, two pictures. A program in full
+       screen can paint a whole false screen, title bars too -- but it does not know the sign: it lies in
+       SIGN_FILE, which no program can read, not even with sudo (process.c, path_secret), and only this one
+       program gets it from here. A sign helps only who knows it: so it is off until a guide in the same
+       window has explained it and the person has picked the right one of two.
    Without a password the window asks "Allow it?" -- a program never gets the right just so.
    One question at a time on the whole PC. */
 #include "kernel.h"
 
 static struct {
     int pid, prog, state;           /* who asked, the password program, C_SUDO_ASKING ... */
-    int show;                       /* nobody asks: it only shows the sign */
+    int show;                       /* nobody asks: it only shows the sign, or the guide */
+    u32 offer;                      /* the sign the guide offers */
     CSudoAsk q;
 } ask;
 static char ask_path[128];
@@ -26,28 +27,27 @@ int sudo_ask_pid(void) {
     return ask.state == C_SUDO_ASKING && ask.prog > 0 && process_path_is(ask.prog, ask_path) ? ask.prog : -1;
 }
 
-/* the PC's secret sign: made once, at random. 0 = there is none (it could not be kept). The file: the sign,
-   then 1 = the person has seen it (0.9.9.9 kept only the sign) */
-static int sign_seen;
+/* the PC's secret sign; 0 = switched off. The file: the sign, then 2 = on (up to 0.9.10.0 every PC had one
+   without being asked, with 0 or 1 here: that counts as off) */
+#define SIGN_ON 2
 static u32 secret_sign(void) {
     u32 s[2] = {0, 0};
     Node *n = node_find(SIGN_FILE);
-    if (n && (n->size == 4 || n->size == 8) && node_open_ready(n)) memcpy(s, n->data, n->size);
-    sign_seen = s[1] == 1;
-    if (s[0]) return s[0];
-    do random_bytes(&s[0], 4); while (!s[0]);
-    s[1] = 0;
-    sign_seen = 0;
-    if (node_put(SIGN_FILE, s, sizeof(s)) < 0) return 0;
-    fat_save_background();
-    klog("Password window: a new secret sign was made");
-    return s[0];
+    if (n && n->size == sizeof(s) && node_open_ready(n)) memcpy(s, n->data, sizeof(s));
+    return s[1] == SIGN_ON ? s[0] : 0;
 }
-static void sign_was_seen(void) {
-    u32 s[2] = {secret_sign(), 1};
-    if (!s[0] || sign_seen || node_put(SIGN_FILE, s, sizeof(s)) < 0) return;
-    sign_seen = 1;
+static i64 sign_store(u32 sign) {
+    u32 s[2] = {sign, sign ? SIGN_ON : 0};
+    i64 r = node_put(SIGN_FILE, s, sizeof(s));
+    if (r < 0) return r;
     fat_save_background();
+    klog("Password window: the secret sign is %s", sign ? "on" : "off");
+    return 0;
+}
+static u32 sign_random(void) {
+    u32 s;
+    do { random_bytes(&s, sizeof(s)); s &= 0x3FFF; } while ((s & 15) == (s >> 7 & 15));      /* two different pictures: never 0 */
+    return s;
 }
 
 static i64 ask_open(void) {
@@ -58,30 +58,32 @@ static i64 ask_open(void) {
     return 0;
 }
 
+int sudo_sign_on(void) { return secret_sign() != 0; }
+
 i64 sudo_sign_show(void) {
     if (sudo_ask_pid() > 0) return -C_EBUSY;
-    if (screen_locked() || !secret_sign()) return -C_EAGAIN;
+    if (screen_locked()) return -C_EAGAIN;
     memset(&ask.q, 0, sizeof(ask.q));
     ask.pid = 0;
     ask.show = 1;
+    ask.offer = sign_random();
     return ask_open();
 }
-/* once a second */
-void sudo_sign_tick(void) {
-    static int tries, looked;
-    if (tries >= 2 || sudo_ask_pid() > 0 || !prefs_get_int("system.setup_done", 0) || !compositor_desktop_free()) return;
-    if (!looked) { looked = 1; if (!secret_sign()) tries = 2; }
-    if (sign_seen) { tries = 2; return; }
-    tries++;
-    sudo_sign_show();
+
+/* the guide: another sign, switch on, switch off */
+i64 sudo_sign_set(int pid, int what) {
+    if (pid != sudo_ask_pid() || !ask.show) return -C_EPERM;
+    if (what == C_SIGN_NEW) { ask.offer = sign_random(); return 0; }
+    if (what == C_SIGN_KEEP) return secret_sign() ? -C_EINVAL : sign_store(ask.offer);
+    if (what == C_SIGN_OFF) return sign_store(0);
+    return -C_EINVAL;
 }
 
 /* A program asks. title, text: what for, in its own words */
 i64 sudo_ask_start(int pid, const char *path, const CSudoAsk *q) {
-    int open = sudo_ask_pid() > 0;
-    if (open && !ask.show) return -C_EBUSY;             /* (it only shows the sign: the question takes its place) */
+    if (sudo_ask_pid() > 0) return -C_EBUSY;
     if (screen_locked()) return -C_EAGAIN;
-    if (!open && !app_program("/system/core/password", ask_path, sizeof(ask_path))) {
+    if (!app_program("/system/core/password", ask_path, sizeof(ask_path))) {
         toast(tr("The password window does not open: a part of Colibri is missing. Hold F8 for 5 seconds to repair it."));
         return -C_ENOENT;
     }
@@ -90,7 +92,7 @@ i64 sudo_ask_start(int pid, const char *path, const CSudoAsk *q) {
     format(ask.q.from, sizeof(ask.q.from), "%s", path);     /* who it is, says the kernel, not the program */
     ask.pid = pid;
     ask.show = 0;
-    return open ? 0 : ask_open();
+    return ask_open();
 }
 
 /* The program that asked looks: C_SUDO_ASKING, C_SUDO_YES, C_SUDO_NO */
@@ -105,17 +107,17 @@ i64 sudo_ask_get(int pid, CSudoAsk *out) {
     if (pid != sudo_ask_pid()) return -C_EPERM;
     if (!ask.show && !process_sudo_until(ask.pid)) return -C_ENOENT;      /* who asked is gone */
     *out = ask.q;
-    out->first = ask.show ? C_SUDO_FIRST_SIGN : !sudo_has_password();
     out->sign = secret_sign();
+    out->first = !ask.show ? !sudo_has_password() : out->sign ? C_SUDO_FIRST_SIGN : C_SUDO_FIRST_GUIDE;
+    if (ask.show && !out->sign) out->sign = ask.offer;
     return 0;
 }
-/* pw 0: cancelled (or the sign was seen); "" on a PC without a password: allowed. -> like SYS_SUDO: 0 = right, and the program that asked may use sudo for 5 minutes */
+/* pw 0: cancelled, or nobody asked; "" on a PC without a password: allowed. -> like SYS_SUDO: 0 = right, and the program that asked may use sudo for 5 minutes */
 i64 sudo_ask_answer(int pid, const char *pw) {
     u64 *until;
     i64 r;
     if (pid != sudo_ask_pid()) return -C_EPERM;
-    if (ask.show) { sign_was_seen(); ask.state = C_SUDO_NO; return 0; }
-    if (!pw) { ask.state = C_SUDO_NO; return 0; }
+    if (ask.show || !pw) { ask.state = C_SUDO_NO; return 0; }
     if (!(until = process_sudo_until(ask.pid))) return -C_ENOENT;
     if (sudo_has_password()) r = sudo_call(until, pw, 0, 0);
     else if (*pw) r = sudo_call(until, 0, pw, 1);

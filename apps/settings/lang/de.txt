@@ -622,7 +622,13 @@ It needs the password of someone who may use sudo.
 = Dafür brauchst du das Passwort von jemandem mit sudo-Recht.
 This PC has no password. Colibri asks you before anything is changed.
 = Dieser PC hat kein Passwort. Colibri fragt dich, bevor etwas geändert wird.
-Secret sign of the password window
-= Geheimzeichen im Passwortfenster
-Show ›
-= Zeigen ›
+PASSWORD WINDOW
+= PASSWORT-FENSTER
+Two secret pictures
+= Zwei geheime Bilder
+On ›
+= An ›
+Off - Set Up ›
+= Aus – Einrichten ›
+A program can imitate the password window, but it does not know your two pictures. Without them, the seal in the title bar shows that a window is real.
+= Ein Programm kann das Passwort-Fenster nachmachen, aber es kennt deine zwei Bilder nicht. Ohne sie zeigt dir das Siegel oben im Rahmen, dass ein Fenster echt ist.

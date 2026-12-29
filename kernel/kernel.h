@@ -560,10 +560,10 @@ i64 sudo_ask_start(int pid, const char *path, const CSudoAsk *q);
 i64 sudo_ask_state(int pid);
 i64 sudo_ask_get(int pid, CSudoAsk *out);
 i64 sudo_ask_answer(int pid, const char *pw);
-i64 sudo_sign_show(void);                           /* the secret sign, for the person to learn */
-void sudo_sign_tick(void);
+i64 sudo_sign_show(void);                           /* the secret sign, or the guide that switches it on */
+int sudo_sign_on(void);
+i64 sudo_sign_set(int pid, int what);
 int compositor_ask_visible(void);
-int compositor_desktop_free(void);
 u64 *process_sudo_until(int pid);                   /* 0 = no such program */
 void compositor_ask_front(void);
 int sudo_has_password(void);

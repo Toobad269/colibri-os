@@ -185,16 +185,22 @@ enum { C_SUDO_ASK_START,        /* (CSudoAsk *: title, text) every program: may 
        C_SUDO_ASK_STATE,        /* (1 = bring its window to the front) -> C_SUDO_ASKING, C_SUDO_YES, C_SUDO_NO */
        C_SUDO_ASK_GET,          /* (CSudoAsk *) only /system/core/password: the question */
        C_SUDO_ASK_ANSWER,       /* (password, "" = allowed without one, 0 = cancelled) only /system/core/password -> like SYS_SUDO */
-       C_SUDO_ASK_SHOW };       /* only Settings: show the secret sign */
+       C_SUDO_ASK_SHOW,         /* only Settings: show the secret sign, or the guide that switches it on */
+       C_SUDO_ASK_SIGN_ON,      /* only Settings: -> is it switched on? */
+       C_SUDO_ASK_SIGN };       /* (C_SIGN_...) only /system/core/password, while nobody asks */
+enum { C_SIGN_NEW,              /* the guide offers another one */
+       C_SIGN_KEEP,             /* switch on, with the one it offers */
+       C_SIGN_OFF };
 enum { C_SUDO_ASKING, C_SUDO_YES, C_SUDO_NO };
 enum { C_SUDO_FIRST_HAS,        /* yes: type it */
        C_SUDO_FIRST_NONE,       /* no: allow it, or choose one */
-       C_SUDO_FIRST_SIGN };     /* nobody asks: the window only shows the secret sign */
+       C_SUDO_FIRST_SIGN,       /* nobody asks: the window only shows the secret sign */
+       C_SUDO_FIRST_GUIDE };    /* nobody asks, the sign is off: the guide that switches it on */
 typedef struct {
     char title[128], text[320]; /* what for, in the words of the program that asks */
     char from[128];             /* which program that is (the kernel fills it in) */
     int first;                  /* C_SUDO_FIRST_...: is there a password? */
-    unsigned sign;              /* the PC's secret sign, 0 = none */
+    unsigned sign;              /* the PC's secret sign, 0 = switched off. Two pictures: 4 bits which, 3 bits the colour, then again */
 } CSudoAsk;
 
 /* Colibri's mouse pointers a program may choose over its window (c_cursor_shape) */

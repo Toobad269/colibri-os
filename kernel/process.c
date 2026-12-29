@@ -2217,8 +2217,12 @@ static i64 sys_sudo_ask(u64 what, u64 a) {
         ret = sudo_ask_get(current->pid, &q);
         if (ret == 0) *(CSudoAsk *)a = q;
         return ret;
-    case C_SUDO_ASK_SHOW:                               /* only Settings: the person wants to see the sign again */
+    case C_SUDO_ASK_SHOW:                               /* only Settings: the secret sign, on or off */
         return path_starts(current->path, "/apps/settings/") ? sudo_sign_show() : -C_EPERM;
+    case C_SUDO_ASK_SIGN_ON:
+        return path_starts(current->path, "/apps/settings/") ? sudo_sign_on() : -C_EPERM;
+    case C_SUDO_ASK_SIGN:
+        return sudo_sign_set(current->pid, (int)a);
     case C_SUDO_ASK_ANSWER:
         if (a && !fetch_string(a, pw, sizeof(pw))) return -C_EFAULT;
         ret = sudo_ask_answer(current->pid, a ? pw : 0);

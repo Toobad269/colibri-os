@@ -14,6 +14,12 @@ Die fertigen Stick-Inhalte liegen als ZIP bei den GitHub-Releases
 Die genaue Nummer steht beim Hochfahren, in Einstellungen → General,
 im Terminal (`version`) und in der Notfall-Konsole.
 
+## 0.9.10.1 — 29.12.2026
+
+- **Das Geheimzeichen ist jetzt freiwillig und viel einfacher**: Normalerweise zeigt das Passwort-Fenster nur das Siegel oben im Rahmen. Wer mehr Schutz will, schaltet unter Einstellungen, Sicherheit **zwei geheime Bilder** ein, zum Beispiel ein rotes Herz und einen blauen Stern
+- **Eine kurze Anleitung** erklärt es in drei Schritten. Am Ende klickst du von zwei Fenstern das echte an; erst dann sind die Bilder an. Dort kannst du sie später auch ansehen und wieder ausschalten
+- Die alten Zeichen aus zwei Tiernamen gibt es nicht mehr. Nach dem Update sind die Bilder aus, bis du sie einschaltest
+
 ## 0.9.10.0 — 28.12.2026
 
 - **Vollbild sagt Bescheid**: Füllt ein Programm den ganzen Bildschirm, steht oben 5 Sekunden „Vollbild aktiv – F11 zum Beenden“. Das malt der Kernel über alles, kein Programm kann es verhindern oder übermalen. War niemand am PC, kommt es bei der ersten Bewegung noch einmal

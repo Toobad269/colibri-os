@@ -1498,22 +1498,26 @@ static int security(int y) {
     char key[40];
     int sy, hover;
     snprintf(key, sizeof(key), "%.16s ...", c_package_key());
+    sy = c_group(&win, CX, y, CW, "PASSWORD WINDOW", 1);
+    if (!panel_draw && c_group_row_lit(&win, &ui, CX, sy, CW, C_ROW_H, 0) && ui.clicked) c_syscall(SYS_SUDO_ASK, C_SUDO_ASK_SHOW, 0, 0, 0, 0);
+    c_group_row(&win, CX, sy, CW, 0, "Two secret pictures", c_tr(c_syscall(SYS_SUDO_ASK, C_SUDO_ASK_SIGN_ON, 0, 0, 0, 0) == 1 ? "On ›" : "Off - Set Up ›"));
+    y = sy + C_ROW_H + 12;
+    y += c_text_wrap(&win, CX + 4, y, CW - 8, c_tr("A program can imitate the password window, but it does not know your two pictures. Without them, "
+                     "the seal in the title bar shows that a window is real."), C_FONT_NORMAL, c_theme.text_dim) + 24;
     sy = c_group(&win, CX, y, CW, "PACKAGES", 4);
     c_group_row(&win, CX, sy, CW, 0, "Signed by Colibri", c_tr("installed with a check mark"));
     c_group_row(&win, CX, sy + C_ROW_H, CW, 1, "Not signed", c_tr("a warning first"));
     c_group_row(&win, CX, sy + 2 * C_ROW_H, CW, 2, "Changed after signing", c_tr("refused"));
     c_group_row(&win, CX, sy + 3 * C_ROW_H, CW, 3, "Colibri's key", key);
     y = sy + 4 * C_ROW_H + 24;
-    sy = c_group(&win, CX, y, CW, "SYSTEM AND FILES", 5);
+    sy = c_group(&win, CX, y, CW, "SYSTEM AND FILES", 4);
     c_group_row(&win, CX, sy, CW, 0, "Changing the system", c_tr("needs your password (sudo)"));
     c_group_row(&win, CX, sy + C_ROW_H, CW, 1, "Other users' files", c_tr("closed to you"));
-    if (!panel_draw && c_group_row_lit(&win, &ui, CX, sy + 4 * C_ROW_H, CW, C_ROW_H, 0) && ui.clicked) c_syscall(SYS_SUDO_ASK, C_SUDO_ASK_SHOW, 0, 0, 0, 0);
-    c_group_row(&win, CX, sy + 4 * C_ROW_H, CW, 4, "Secret sign of the password window", c_tr("Show ›"));
     c_group_row(&win, CX, sy + 2 * C_ROW_H, CW, 2, "Passwords and keys", c_tr("no program can open them"));
     hover = !panel_draw && c_group_row_lit(&win, &ui, CX, sy + 3 * C_ROW_H, CW, C_ROW_H, 0);   /* (to the page Users) */
     c_group_row(&win, CX, sy + 3 * C_ROW_H, CW, 3, "Users and passwords", "\xE2\x80\xBA");
     if (hover && ui.clicked) { section = S_USERS; sub = 0; scroll = 0; u_say(0, 0); }
-    y = sy + 5 * C_ROW_H + 12;
+    y = sy + 4 * C_ROW_H + 12;
     y += c_text_wrap(&win, CX + 4, y, CW - 8, c_tr("Which apps may use the network or see the screen: Privacy."), C_FONT_NORMAL, c_theme.text_dim);
     return y + 16;
 }
@@ -2004,6 +2008,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && argv[1] && !strcmp(argv[1], "network")) section = S_NETWORK;     /* from the Wi-Fi menu */
     if (argc > 1 && argv[1] && !strcmp(argv[1], "devices")) section = S_DEVICES;
     if (argc > 1 && argv[1] && !strcmp(argv[1], "remote")) section = S_REMOTE;
+    if (argc > 1 && argv[1] && !strcmp(argv[1], "security")) section = S_SECURITY;
     if (argc > 1 && argv[1] && !strcmp(argv[1], "power")) section = S_POWER;
     if (argc > 1 && argv[1] && !strcmp(argv[1], "sound")) section = S_SOUND;      /* from the speaker at the top */
     if (argc > 1 && argv[1] && !strcmp(argv[1], "users")) section = S_USERS;

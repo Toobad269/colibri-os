@@ -474,3 +474,9 @@ Big files, files over SSH, the internet for Linux programs, and a more even look
 - Fixed: when the drive is unplugged for a moment, moves and deletes are no longer lost. Once the same stick is back, saving goes on; never to another one
 - Fixed: the watchdog against hangs helped only the first time, now every time
 - Virtual Bird 1.3: every text in German, and Run on a pom.xml no longer starts the wrong thing
+
+## 0.9.10.1
+
+- **The secret sign is optional now, and much simpler**: normally the password window shows only the seal in its title bar. Whoever wants more protection switches on **two secret pictures** in Settings, Security, such as a red heart and a blue star. A program can imitate the window, but it does not know your pictures
+- **A short guide** explains it in three steps. At the end you pick the real one of two windows; only then the pictures are on. Look at them or switch them off in the same place
+- The old signs made of two animal names are gone. After the update the pictures are off until you switch them on

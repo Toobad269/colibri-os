@@ -49,6 +49,9 @@ int main(int argc, char **argv) {
     check("nobody asked: no", ask(C_SUDO_ASK_STATE, 0) == C_SUDO_NO);
 
     check("a program cannot show the sign", ask(C_SUDO_ASK_SHOW, 0) == -C_EPERM);
+    check("... nor learn whether it is on", ask(C_SUDO_ASK_SIGN_ON, 0) == -C_EPERM);
+    check("... nor change it or switch it off", ask(C_SUDO_ASK_SIGN, (void *)C_SIGN_NEW) == -C_EPERM && ask(C_SUDO_ASK_SIGN, (void *)C_SIGN_KEEP) == -C_EPERM
+          && ask(C_SUDO_ASK_SIGN, (void *)C_SIGN_OFF) == -C_EPERM);
     if (c_sudo(0, 0) == 1) {                            /* a PC without a password: nothing is open because of that */
         char me[40] = "";
         c_whoami(me, sizeof(me));
@@ -68,6 +71,7 @@ int main(int argc, char **argv) {
     check("it waits for the person", ask(C_SUDO_ASK_STATE, 0) == C_SUDO_ASKING);
     memset(&q, 0, sizeof(q));
     check("the sign stays secret while it is shown", ask(C_SUDO_ASK_GET, &q) == -C_EPERM && !q.sign);
+    check("... and cannot be switched off", ask(C_SUDO_ASK_SIGN, (void *)C_SIGN_OFF) == -C_EPERM);
     check("the one who asked cannot answer", ask(C_SUDO_ASK_ANSWER, "test") == -C_EPERM && ask(C_SUDO_ASK_STATE, 0) == C_SUDO_ASKING);
     if (argc > 1) {                                     /* a false one beside it */
         CWindow f;

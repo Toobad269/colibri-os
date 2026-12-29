@@ -1193,8 +1193,6 @@ int windows_list(CWindowInfo *list, int max) {
 /* the password window (with the secret sign) is, or was a moment ago, on the screen: no program gets a picture */
 static u64 ask_shown;                           /* ticks; it fades out for a moment */
 int compositor_ask_visible(void) { return ask_window() >= 0 || (ask_shown && ticks - ask_shown < 1000); }
-/* the desktop is there and nothing covers it: the secret sign can be shown (ask.c) */
-int compositor_desktop_free(void) { return !setup_mode && !locked && !game_pid && has_panels() && fs_window() < 0; }
 
 /* the program that waits for the password was clicked: here is what it waits for */
 void compositor_ask_front(void) {

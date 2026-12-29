@@ -30,8 +30,8 @@ for the Raspberry Pi 5 and weak PCs, open source (MIT).
   Onyx (a Minecraft: Java Edition launcher with instances and mods; offline names for now)
 - **Several users**, each with their own files, rights and password; the system itself
   (`/system`, `/apps`, `/drivers`) changes only with `sudo`
-- **Real windows of the system** carry a seal that programs cannot paint; the password window also shows a
-  secret sign that only your PC knows
+- **Real windows of the system** carry a seal that programs cannot paint; the password window can also
+  show two secret pictures that only your PC knows (Settings, Security)
 - **All processor cores**, separate memory for every program; a program that crashes ends alone
 - **Drives:** USB sticks, NVMe SSDs and SATA drives; saving survives a power cut
 - **Updates** from a USB stick, without losing accounts, files or settings
